@@ -1,0 +1,16 @@
+"""Aggregated v1 API router."""
+
+from fastapi import APIRouter
+
+from app.api.v1 import analytics, dashboard, detection, incidents, intelligence, network, response, simulation, telemetry
+
+api_router = APIRouter(prefix="/api/v1")
+api_router.include_router(dashboard.router)
+api_router.include_router(network.router)
+api_router.include_router(telemetry.router)
+api_router.include_router(detection.router)
+api_router.include_router(incidents.router)
+api_router.include_router(intelligence.router)
+api_router.include_router(response.router)
+api_router.include_router(simulation.router)
+api_router.include_router(analytics.router)

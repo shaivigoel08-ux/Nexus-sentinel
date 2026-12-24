@@ -1,0 +1,287 @@
+"""Synthetic network, telemetry, detection, intelligence and response models."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any, Optional
+
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    JSON,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database.base import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    display_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(160), unique=True, nullable=False)
+    role: Mapped[str] = mapped_column(String(32), default="analyst", nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    audit_logs: Mapped[list["AuditLog"]] = relationship(back_populates="user")
+
+
+class NetworkNode(Base):
+    __tablename__ = "network_nodes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    node_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(24), default="healthy", nullable=False, index=True)
+    zone: Mapped[str] = mapped_column(String(64), default="core", nullable=False)
+    criticality: Mapped[int] = mapped_column(Integer, default=2, nullable=False)
+    exposure: Mapped[float] = mapped_column(Float, default=0.25, nullable=False)
+    synthetic_ip: Mapped[str] = mapped_column(String(45), nullable=False)
+    risk_score: Mapped[float] = mapped_column(Float, default=5.0, nullable=False)
+    tier: Mapped[int] = mapped_column(Integer, default=2, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    outgoing: Mapped[list["NetworkConnection"]] = relationship(
+        "NetworkConnection", foreign_keys="NetworkConnection.source_id", back_populates="source", cascade="all, delete-orphan"
+    )
+    incoming: Mapped[list["NetworkConnection"]] = relationship(
+        "NetworkConnection", foreign_keys="NetworkConnection.target_id", back_populates="target", cascade="all, delete-orphan"
+    )
+    telemetry: Mapped[list["TelemetryEvent"]] = relationship(
+        "TelemetryEvent",
+        foreign_keys="TelemetryEvent.source_node_id",
+        back_populates="source_node",
+    )
+    detections: Mapped[list["ThreatDetection"]] = relationship(back_populates="node")
+    incidents: Mapped[list["SecurityIncident"]] = relationship(back_populates="node")
+
+    @property
+    def connections(self) -> list["NetworkConnection"]:
+        return list(self.outgoing) + list(self.incoming)
+
+
+class NetworkConnection(Base):
+    __tablename__ = "network_connections"
+    __table_args__ = (
+        UniqueConstraint("source_id", "target_id", name="uq_connection_pair"),
+        Index("ix_connections_active", "active"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    source_id: Mapped[int] = mapped_column(ForeignKey("network_nodes.id", ondelete="CASCADE"), nullable=False)
+    target_id: Mapped[int] = mapped_column(ForeignKey("network_nodes.id", ondelete="CASCADE"), nullable=False)
+    link_type: Mapped[str] = mapped_column(String(32), default="data", nullable=False)
+    bandwidth_mbps: Mapped[int] = mapped_column(Integer, default=1000, nullable=False)
+    latency_ms: Mapped[float] = mapped_column(Float, default=2.5, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    source: Mapped["NetworkNode"] = relationship("NetworkNode", foreign_keys=[source_id], back_populates="outgoing")
+    target: Mapped["NetworkNode"] = relationship("NetworkNode", foreign_keys=[target_id], back_populates="incoming")
+
+
+class TelemetryEvent(Base):
+    __tablename__ = "telemetry_events"
+    __table_args__ = (
+        Index("ix_telemetry_timestamp", "timestamp"),
+        Index("ix_telemetry_source", "source_node_id", "timestamp"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    event_uid: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    source_node_id: Mapped[int] = mapped_column(ForeignKey("network_nodes.id", ondelete="CASCADE"), nullable=False)
+    destination_node_id: Mapped[Optional[int]] = mapped_column(ForeignKey("network_nodes.id", ondelete="SET NULL"))
+
+    traffic_bytes: Mapped[float] = mapped_column(Float, nullable=False)
+    connection_frequency: Mapped[float] = mapped_column(Float, nullable=False)
+    failed_connections: Mapped[float] = mapped_column(Float, nullable=False)
+    auth_failures: Mapped[float] = mapped_column(Float, nullable=False)
+    cpu_utilization: Mapped[float] = mapped_column(Float, nullable=False)
+    memory_utilization: Mapped[float] = mapped_column(Float, nullable=False)
+    packet_loss_pct: Mapped[float] = mapped_column(Float, nullable=False)
+    bytes_out_ratio: Mapped[float] = mapped_column(Float, nullable=False)
+    duration_ms: Mapped[float] = mapped_column(Float, default=120.0, nullable=False)
+
+    protocol: Mapped[str] = mapped_column(String(24), default="HTTPS", nullable=False)
+    scenario_tag: Mapped[str] = mapped_column(String(64), default="normal", nullable=False)
+    synthetic_label: Mapped[str] = mapped_column(String(32), default="normal", nullable=False)
+
+    source_node: Mapped["NetworkNode"] = relationship("NetworkNode", foreign_keys=[source_node_id], back_populates="telemetry")
+    detections: Mapped[list["ThreatDetection"]] = relationship(back_populates="telemetry_event")
+
+
+class ThreatDetection(Base):
+    __tablename__ = "threat_detections"
+    __table_args__ = (
+        Index("ix_detections_detected_at", "detected_at"),
+        Index("ix_detections_severity", "severity"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    detection_uid: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    telemetry_event_id: Mapped[int] = mapped_column(ForeignKey("telemetry_events.id", ondelete="CASCADE"), nullable=False)
+    node_id: Mapped[int] = mapped_column(ForeignKey("network_nodes.id", ondelete="CASCADE"), nullable=False)
+    detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    model_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    model_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    anomaly_score: Mapped[float] = mapped_column(Float, nullable=False)
+    threshold: Mapped[float] = mapped_column(Float, nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    confidence_definition: Mapped[str] = mapped_column(Text, nullable=False)
+    is_anomaly: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    threat_category: Mapped[str] = mapped_column(String(64), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    explanation: Mapped[Text] = mapped_column(Text, nullable=False)
+    classification_reason: Mapped[Text] = mapped_column(Text, nullable=False)
+    feature_contributions: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+    telemetry_event: Mapped["TelemetryEvent"] = relationship("TelemetryEvent", back_populates="detections")
+    node: Mapped["NetworkNode"] = relationship("NetworkNode", back_populates="detections")
+    incidents: Mapped[list["SecurityIncident"]] = relationship(back_populates="detection")
+
+
+class SimulationSession(Base):
+    __tablename__ = "simulation_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    session_uid: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), default="SOC Demonstration", nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="idle", nullable=False, index=True)
+    scenario: Mapped[str] = mapped_column(String(64), default="credential_storm", nullable=False)
+    target_node_code: Mapped[Optional[str]] = mapped_column(String(32))
+    seed: Mapped[int] = mapped_column(Integer, default=42, nullable=False)
+    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    paused_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    events_processed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    detections_created: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    incidents_created: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    incidents: Mapped[list["SecurityIncident"]] = relationship(back_populates="session")
+
+
+class SecurityIncident(Base):
+    __tablename__ = "security_incidents"
+    __table_args__ = (
+        Index("ix_incidents_status_severity", "status", "severity"),
+        Index("ix_incidents_created_at", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    incident_uid: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    node_id: Mapped[int] = mapped_column(ForeignKey("network_nodes.id", ondelete="CASCADE"), nullable=False)
+    detection_id: Mapped[int] = mapped_column(ForeignKey("threat_detections.id", ondelete="CASCADE"), nullable=False)
+    simulation_session_id: Mapped[Optional[int]] = mapped_column(ForeignKey("simulation_sessions.id", ondelete="SET NULL"))
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(24), default="open", nullable=False, index=True)
+    risk_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    analyst_decision: Mapped[Optional[str]] = mapped_column(String(64))
+    timeline: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+    closed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+    node: Mapped["NetworkNode"] = relationship("NetworkNode", back_populates="incidents")
+    detection: Mapped["ThreatDetection"] = relationship("ThreatDetection", back_populates="incidents")
+    session: Mapped[Optional["SimulationSession"]] = relationship("SimulationSession", back_populates="incidents")
+    assessments: Mapped[list["RiskAssessment"]] = relationship(back_populates="incident", cascade="all, delete-orphan")
+    recommendations: Mapped[list["AIRecommendation"]] = relationship(
+        back_populates="incident", cascade="all, delete-orphan"
+    )
+    actions: Mapped[list["ResponseAction"]] = relationship(back_populates="incident", cascade="all, delete-orphan")
+
+
+class RiskAssessment(Base):
+    __tablename__ = "risk_assessments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("security_incidents.id", ondelete="CASCADE"), nullable=False)
+    node_id: Mapped[int] = mapped_column(ForeignKey("network_nodes.id", ondelete="CASCADE"), nullable=False)
+    risk_score: Mapped[float] = mapped_column(Float, nullable=False)
+    risk_category: Mapped[str] = mapped_column(String(24), nullable=False)
+    explanation: Mapped[Text] = mapped_column(Text, nullable=False)
+    evidence: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    assessed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    incident: Mapped["SecurityIncident"] = relationship("SecurityIncident", back_populates="assessments")
+
+
+class AIRecommendation(Base):
+    __tablename__ = "ai_recommendations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("security_incidents.id", ondelete="CASCADE"), nullable=False)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    action_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    rationale: Mapped[Text] = mapped_column(Text, nullable=False)
+    expected_impact: Mapped[Text] = mapped_column(Text, nullable=False)
+    priority: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, default=0.7, nullable=False)
+    approval_status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    incident: Mapped["SecurityIncident"] = relationship("SecurityIncident", back_populates="recommendations")
+    actions: Mapped[list["ResponseAction"]] = relationship(back_populates="recommendation")
+
+
+class ResponseAction(Base):
+    __tablename__ = "response_actions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("security_incidents.id", ondelete="CASCADE"), nullable=False)
+    recommendation_id: Mapped[Optional[int]] = mapped_column(ForeignKey("ai_recommendations.id", ondelete="SET NULL"))
+    action_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False, index=True)
+    actor: Mapped[str] = mapped_column(String(64), default="analyst", nullable=False)
+    approval_note: Mapped[Optional[str]] = mapped_column(String(500))
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    executed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    result: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+    incident: Mapped["SecurityIncident"] = relationship("SecurityIncident", back_populates="actions")
+    recommendation: Mapped[Optional["AIRecommendation"]] = relationship("AIRecommendation", back_populates="actions")
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    __table_args__ = (Index("ix_audit_timestamp", "timestamp"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    actor: Mapped[str] = mapped_column(String(64), default="system", nullable=False)
+    action: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    target_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    target_id: Mapped[Optional[str]] = mapped_column(String(64))
+    outcome: Mapped[str] = mapped_column(String(24), default="success", nullable=False)
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    user_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+    user: Mapped[Optional["User"]] = relationship("User", back_populates="audit_logs")

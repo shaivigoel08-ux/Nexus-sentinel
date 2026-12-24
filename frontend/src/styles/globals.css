@@ -1,0 +1,106 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #05080f;
+  color: #e6f0ff;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  min-height: 100vh;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(34, 211, 238, 0.09), transparent),
+    linear-gradient(rgba(29, 44, 68, 0.18) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(29, 44, 68, 0.18) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
+  background-attachment: fixed;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #070c15;
+}
+::-webkit-scrollbar-thumb {
+  background: #1d2c44;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #2b4366;
+}
+
+@layer components {
+  .panel {
+    @apply rounded-xl border border-border/80 bg-panel/80 backdrop-blur-md shadow-card;
+  }
+  .panel-header {
+    @apply flex items-center justify-between gap-3 border-b border-border/70 px-5 py-3.5;
+  }
+  .panel-title {
+    @apply text-[13px] font-semibold uppercase tracking-[0.14em] text-ice/90;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold tracking-wide transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-45;
+  }
+  .btn-primary {
+    @apply btn border-cyan-glow/50 bg-cyan-glow/15 text-cyan-glow hover:bg-cyan-glow/25 hover:shadow-glow;
+  }
+  .btn-ghost {
+    @apply btn border-border bg-elevated/50 text-ice/80 hover:border-cyan-glow/40 hover:text-ice;
+  }
+  .btn-danger {
+    @apply btn border-rose-glow/40 bg-rose-glow/10 text-rose-glow hover:bg-rose-glow/20;
+  }
+  .btn-success {
+    @apply btn border-emerald-glow/40 bg-emerald-glow/10 text-emerald-glow hover:bg-emerald-glow/20;
+  }
+  .input {
+    @apply w-full rounded-lg border border-border bg-void/70 px-3 py-2 text-sm text-ice placeholder:text-muted/60 focus:border-cyan-glow/60 focus:outline-none focus:ring-1 focus:ring-cyan-glow/30;
+  }
+  .label {
+    @apply mb-1.5 block text-[11px] font-medium uppercase tracking-[0.12em] text-muted;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em];
+  }
+  .data-table {
+    @apply w-full border-collapse text-left text-xs;
+  }
+  .data-table th {
+    @apply whitespace-nowrap border-b border-border/70 px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted;
+  }
+  .data-table td {
+    @apply border-b border-border/40 px-4 py-3 text-ice/85;
+  }
+  .data-table tr:hover td {
+    @apply bg-elevated/40;
+  }
+  .mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.recharts-cartesian-grid line {
+  stroke: #1d2c44;
+}
+.recharts-tooltip-wrapper {
+  outline: none;
+}
