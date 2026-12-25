@@ -81,16 +81,19 @@ def classify_detection(
             severity = "MEDIUM"
         else:
             severity = "LOW"
+        lead_label = primary["label"] if primary else "aggregate deviation"
+        lead_z = float(primary.get("z_score", 0.0) or 0.0) if primary else 0.0
         reason = (
             f"ML deviation index {result.anomaly_score:.3f} exceeded threshold {result.threshold:.3f}; "
             f"{len(critical_features)} behavioral feature(s) exceeded 3 standard deviations above "
-            f"the normal baseline, led by {primary['label'] if primary else 'aggregate deviation'} "
-            f"(z={primary['z_score']:.2f}). Deterministic rule mapping assigned "
+            f"the normal baseline, led by {lead_label} "
+            f"(z={lead_z:.2f}). Deterministic rule mapping assigned "
             f"'{category}' at {severity} severity."
         )
 
     top_labels = ", ".join(
-        f"{item['label']} ({item['value']:.2f}, z={item['z_score']:+.2f})" for item in ranked[:3]
+        f"{item['label']} ({item['value']:.2f}, z={float(item.get('z_score', 0.0) or 0.0):+.2f})"
+        for item in ranked[:3]
     )
     explanation = (
         f"Isolation Forest ({result.model_version}) flagged deviation from the synthetic normal "
