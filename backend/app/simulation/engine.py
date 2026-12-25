@@ -15,7 +15,7 @@ from app.database.session import SessionLocal
 from app.models.sentinel import NetworkConnection, NetworkNode, SecurityIncident, SimulationSession
 from app.services.detection import audit, emit
 from app.services.seed import ensure_seeded, reset_and_reseed
-from app.services.telemetry import generate_telemetry_batch
+from app.services.telemetry import generate_telemetry_batch, prune_old_records
 from app.simulation.scenarios import get_scenario
 
 logger = logging.getLogger("nexus.simulation")
@@ -187,7 +187,8 @@ class SimulationEngine:
                     seed=tick_seed + 7,
                     simulation_session=session,
                 )
-            db.commit()
+            if self._tick_counter % max(1, settings.retention_tick_interval) == 0:
+                prune_old_records(db, commit=True)
             payload = self.status(db)
         emit("simulation", payload, "simulation")
 

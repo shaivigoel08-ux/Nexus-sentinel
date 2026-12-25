@@ -138,8 +138,10 @@ class ThreatDetection(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     detection_uid: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
-    telemetry_event_id: Mapped[int] = mapped_column(ForeignKey("telemetry_events.id", ondelete="CASCADE"), nullable=False)
-    node_id: Mapped[int] = mapped_column(ForeignKey("network_nodes.id", ondelete="CASCADE"), nullable=False)
+    telemetry_event_id: Mapped[int] = mapped_column(
+        ForeignKey("telemetry_events.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    node_id: Mapped[int] = mapped_column(ForeignKey("network_nodes.id", ondelete="CASCADE"), nullable=False, index=True)
     detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     model_name: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -194,8 +196,8 @@ class SecurityIncident(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     incident_uid: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
     title: Mapped[str] = mapped_column(String(180), nullable=False)
-    node_id: Mapped[int] = mapped_column(ForeignKey("network_nodes.id", ondelete="CASCADE"), nullable=False)
-    detection_id: Mapped[int] = mapped_column(ForeignKey("threat_detections.id", ondelete="CASCADE"), nullable=False)
+    node_id: Mapped[int] = mapped_column(ForeignKey("network_nodes.id", ondelete="CASCADE"), nullable=False, index=True)
+    detection_id: Mapped[int] = mapped_column(ForeignKey("threat_detections.id", ondelete="CASCADE"), nullable=False, index=True)
     simulation_session_id: Mapped[Optional[int]] = mapped_column(ForeignKey("simulation_sessions.id", ondelete="SET NULL"))
     severity: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(24), default="open", nullable=False, index=True)
@@ -222,7 +224,7 @@ class RiskAssessment(Base):
     __tablename__ = "risk_assessments"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    incident_id: Mapped[int] = mapped_column(ForeignKey("security_incidents.id", ondelete="CASCADE"), nullable=False)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("security_incidents.id", ondelete="CASCADE"), nullable=False, index=True)
     node_id: Mapped[int] = mapped_column(ForeignKey("network_nodes.id", ondelete="CASCADE"), nullable=False)
     risk_score: Mapped[float] = mapped_column(Float, nullable=False)
     risk_category: Mapped[str] = mapped_column(String(24), nullable=False)
@@ -237,7 +239,7 @@ class AIRecommendation(Base):
     __tablename__ = "ai_recommendations"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    incident_id: Mapped[int] = mapped_column(ForeignKey("security_incidents.id", ondelete="CASCADE"), nullable=False)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("security_incidents.id", ondelete="CASCADE"), nullable=False, index=True)
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     action_type: Mapped[str] = mapped_column(String(48), nullable=False)
     rationale: Mapped[Text] = mapped_column(Text, nullable=False)
@@ -255,7 +257,7 @@ class ResponseAction(Base):
     __tablename__ = "response_actions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    incident_id: Mapped[int] = mapped_column(ForeignKey("security_incidents.id", ondelete="CASCADE"), nullable=False)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("security_incidents.id", ondelete="CASCADE"), nullable=False, index=True)
     recommendation_id: Mapped[Optional[int]] = mapped_column(ForeignKey("ai_recommendations.id", ondelete="SET NULL"))
     action_type: Mapped[str] = mapped_column(String(48), nullable=False)
     status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False, index=True)

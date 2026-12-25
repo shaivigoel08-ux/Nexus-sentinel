@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
 import re
 import threading
 import time
@@ -34,9 +35,14 @@ def sanitize_text(value: str, max_length: int = 200, field_name: str = "input") 
 
 
 def verify_analyst_token(provided_token: Optional[str]) -> str:
-    """Require an explicit analyst approval token when configured."""
+    """Require an explicit analyst approval token; fail closed in production."""
     expected = settings.analyst_api_key
     if not expected:
+        if settings.environment.lower() == "production":
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Analyst authorization is not configured",
+            )
         return "analyst"
     if not provided_token or not hmac.compare_digest(provided_token, expected):
         raise HTTPException(
@@ -47,17 +53,34 @@ def verify_analyst_token(provided_token: Optional[str]) -> str:
 
 
 class SlidingWindowLimiter:
-    """In-memory per-client request limiter suitable for a single-process demo."""
+    """Bounded in-memory per-client request limiter suitable for a single-process deployment."""
 
-    def __init__(self, limit: int, window_seconds: float = 60.0) -> None:
+    def __init__(self, limit: int, window_seconds: float = 60.0, max_keys: int = 5000) -> None:
         self.limit = limit
         self.window_seconds = window_seconds
+        self.max_keys = max(1, max_keys)
         self._hits: dict[str, deque[float]] = defaultdict(deque)
         self._lock = threading.Lock()
+
+    def _evict_if_needed(self, now: float) -> None:
+        if len(self._hits) < self.max_keys:
+            return
+        stale = [
+            key
+            for key, hits in self._hits.items()
+            if not hits or (now - hits[-1] >= self.window_seconds)
+        ]
+        for key in stale:
+            del self._hits[key]
+        while len(self._hits) >= self.max_keys:
+            oldest_key = next(iter(self._hits))
+            del self._hits[oldest_key]
 
     def allow(self, key: str) -> bool:
         now = time.monotonic()
         with self._lock:
+            if key not in self._hits:
+                self._evict_if_needed(now)
             hits = self._hits[key]
             while hits and now - hits[0] >= self.window_seconds:
                 hits.popleft()
@@ -67,11 +90,38 @@ class SlidingWindowLimiter:
             return True
 
 
-request_limiter = SlidingWindowLimiter(settings.rate_limit_per_minute)
+request_limiter = SlidingWindowLimiter(
+    settings.rate_limit_per_minute,
+    max_keys=settings.rate_limit_max_keys,
+)
+
+
+def _valid_ip(raw: str) -> str | None:
+    candidate = raw.strip()
+    if not candidate:
+        return None
+    try:
+        return str(ipaddress.ip_address(candidate))
+    except ValueError:
+        return None
+
+
+def get_client_ip(request: Request) -> str:
+    """Resolve client IP, honoring proxy headers only when explicitly trusted."""
+    if settings.trusted_proxy_headers:
+        true_client = _valid_ip(request.headers.get("true-client-ip", ""))
+        if true_client:
+            return true_client
+        forwarded = request.headers.get("x-forwarded-for", "")
+        if forwarded:
+            first_ip = _valid_ip(forwarded.split(",")[0])
+            if first_ip:
+                return first_ip
+    return request.client.host if request.client else "unknown"
 
 
 def enforce_rate_limit(request: Request) -> None:
-    client = request.client.host if request.client else "unknown"
+    client = get_client_ip(request)
     if not request_limiter.allow(client):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,

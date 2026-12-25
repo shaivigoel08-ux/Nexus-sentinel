@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.security import sanitize_text, verify_analyst_token
@@ -233,6 +233,6 @@ def list_response_actions(
     query = select(ResponseAction)
     if incident_id:
         query = query.where(ResponseAction.incident_id == incident_id)
-    total = len(db.scalars(query).all())
+    total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     rows = db.scalars(query.order_by(ResponseAction.requested_at.desc()).offset((page - 1) * page_size).limit(page_size)).all()
-    return list(rows), total
+    return list(rows), int(total)

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.api.v1.router import api_router
@@ -25,12 +27,31 @@ configure_logging(settings.debug)
 logger = logging.getLogger("nexus.main")
 
 
+async def _initialize_database_with_retry() -> None:
+    attempts = max(1, settings.db_startup_max_retries)
+    for attempt in range(1, attempts + 1):
+        try:
+            init_db()
+            with next(get_db()) as db:
+                ensure_seeded(db)
+            return
+        except OperationalError as exc:
+            if attempt >= attempts:
+                raise
+            logger.warning(
+                "Database startup attempt %d/%d failed (%s); retrying in %.1fs",
+                attempt,
+                attempts,
+                type(exc).__name__,
+                settings.db_startup_retry_delay_seconds,
+            )
+            await asyncio.sleep(settings.db_startup_retry_delay_seconds)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     manager.bind_loop()
-    init_db()
-    with next(get_db()) as db:
-        ensure_seeded(db)
+    await _initialize_database_with_retry()
     detector_meta = get_detector().metadata()
     log_event(
         logger,
@@ -45,6 +66,7 @@ async def lifespan(_app: FastAPI):
         yield
     finally:
         await engine.shutdown()
+        await manager.close_all()
         log_event(logger, "application_stopped")
 
 

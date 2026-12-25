@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.database.session import get_db
 from app.models.sentinel import ThreatDetection
 from app.schemas.sentinel import ThreatDetectionOut
-from app.services.queries import detection_to_out, paginate
+from app.services.queries import detection_to_out, detections_to_out, paginate
 
 router = APIRouter(prefix="/detection", tags=["detection"])
 
@@ -38,11 +38,13 @@ def list_threats(
             raise HTTPException(status_code=404, detail="Node not found")
         query = query.where(ThreatDetection.node_id == node.id)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
-    rows = db.scalars(
-        query.order_by(ThreatDetection.detected_at.desc()).offset((page - 1) * page_size).limit(page_size)
-    ).all()
+    rows = list(
+        db.scalars(
+            query.order_by(ThreatDetection.detected_at.desc()).offset((page - 1) * page_size).limit(page_size)
+        ).all()
+    )
     return {
-        "items": [detection_to_out(db, r).model_dump(mode="json") for r in rows],
+        "items": [item.model_dump(mode="json") for item in detections_to_out(db, rows)],
         "pagination": paginate(total, page, page_size),
     }
 

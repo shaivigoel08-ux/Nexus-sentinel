@@ -17,6 +17,7 @@ from app.models.sentinel import (
     utcnow,
 )
 from app.schemas.sentinel import SecurityIncidentOut
+from app.services.queries import incidents_to_out
 from app.simulation.engine import engine
 
 
@@ -96,10 +97,15 @@ def build_dashboard_overview(db: Session) -> dict[str, Any]:
     for level, count in severity_rows:
         severity_distribution[level] = int(count)
 
-    recent_telemetry = db.scalars(
-        select(TelemetryEvent).order_by(TelemetryEvent.timestamp.desc()).limit(12)
-    ).all()
-    node_codes = {n.id: n.code for n in db.scalars(select(NetworkNode)).all()}
+    recent_telemetry = list(
+        db.scalars(select(TelemetryEvent).order_by(TelemetryEvent.timestamp.desc()).limit(12)).all()
+    )
+    recent_node_ids = {ev.source_node_id for ev in recent_telemetry}
+    node_codes = (
+        dict(db.query(NetworkNode.id, NetworkNode.code).where(NetworkNode.id.in_(recent_node_ids)).all())
+        if recent_node_ids
+        else {}
+    )
     recent_events = [
         {
             "event_uid": ev.event_uid,
@@ -113,9 +119,9 @@ def build_dashboard_overview(db: Session) -> dict[str, Any]:
         for ev in recent_telemetry
     ]
 
-    recent_incidents = db.scalars(
-        select(SecurityIncident).order_by(SecurityIncident.created_at.desc()).limit(6)
-    ).all()
+    recent_incidents = list(
+        db.scalars(select(SecurityIncident).order_by(SecurityIncident.created_at.desc()).limit(6)).all()
+    )
     sim_status = engine.status(db)
     return {
         "total_nodes": total_nodes,
@@ -135,7 +141,7 @@ def build_dashboard_overview(db: Session) -> dict[str, Any]:
         "model_version": get_detector().metadata()["model_version"],
         "severity_distribution": severity_distribution,
         "recent_events": recent_events,
-        "recent_incidents": [SecurityIncidentOut.model_validate(i).model_dump(mode="json") for i in recent_incidents],
+        "recent_incidents": [item.model_dump(mode="json") for item in incidents_to_out(db, recent_incidents)],
         "threat_activity": _hourly_activity(db, 12),
         "generated_at": utcnow(),
     }

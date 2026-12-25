@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.database.session import get_db
 from app.models.sentinel import TelemetryEvent
 from app.schemas.sentinel import TelemetryEventOut, TelemetryGenerateRequest
-from app.services.queries import paginate, telemetry_to_out
+from app.services.queries import paginate, telemetry_list_to_out
 from app.services.telemetry import SCENARIOS, generate_telemetry_batch, telemetry_stats
 
 router = APIRouter(prefix="/telemetry", tags=["telemetry"])
@@ -36,11 +36,13 @@ def list_events(
     if scenario:
         query = query.where(TelemetryEvent.scenario_tag == scenario)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
-    rows = db.scalars(
-        query.order_by(TelemetryEvent.timestamp.desc()).offset((page - 1) * page_size).limit(page_size)
-    ).all()
+    rows = list(
+        db.scalars(
+            query.order_by(TelemetryEvent.timestamp.desc()).offset((page - 1) * page_size).limit(page_size)
+        ).all()
+    )
     return {
-        "items": [telemetry_to_out(db, r).model_dump(mode="json") for r in rows],
+        "items": [item.model_dump(mode="json") for item in telemetry_list_to_out(db, rows)],
         "pagination": paginate(total, page, page_size),
     }
 

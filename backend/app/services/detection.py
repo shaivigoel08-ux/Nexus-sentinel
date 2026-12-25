@@ -35,6 +35,37 @@ def emit(event_type: str, data: dict[str, Any], channel: str | None = None) -> N
     manager.broadcast_sync(event_type, data, channel)
 
 
+def emit_batch(events: list[tuple[str, dict[str, Any], str | None]]) -> None:
+    """Publish post-commit WebSocket events, deduplicating node-status updates per node."""
+    latest_node_index: dict[Any, int] = {}
+    for idx, (event_type, data, _channel) in enumerate(events):
+        if event_type == "node" and "node_id" in data:
+            latest_node_index[data["node_id"]] = idx
+
+    for idx, (event_type, data, channel) in enumerate(events):
+        if event_type == "node" and "node_id" in data:
+            if latest_node_index.get(data["node_id"]) != idx:
+                continue
+        try:
+            emit(event_type, data, channel)
+        except Exception as exc:
+            safe_id = (
+                data.get("event_uid")
+                or data.get("detection_uid")
+                or data.get("incident_uid")
+                or data.get("node_code")
+                or data.get("node_id")
+                or "unknown"
+            )
+            logger.warning(
+                "WebSocket emit failed for event_type=%s channel=%s ref=%s (%s)",
+                event_type,
+                channel,
+                safe_id,
+                type(exc).__name__,
+            )
+
+
 def append_timeline(incident: SecurityIncident, event: str, actor: str, detail: str) -> None:
     entries = list(incident.timeline or [])
     entries.append({"timestamp": utcnow().isoformat(), "event": event, "actor": actor, "detail": detail})
@@ -71,21 +102,35 @@ def persist_detection_and_incident(
     detector_result: DetectionResult,
     classification: ClassificationResult,
     session: SimulationSession | None = None,
+    commit: bool = True,
+    pending_events: list[tuple[str, dict[str, Any], str | None]] | None = None,
 ) -> dict[str, Any]:
-    emit(
-        "telemetry",
-        {
-            "event_uid": event.event_uid,
-            "node_code": source.code,
-            "scenario_tag": event.scenario_tag,
-            "timestamp": event.timestamp.isoformat(),
-        },
-        "telemetry",
+    local_events: list[tuple[str, dict[str, Any], str | None]] = (
+        pending_events if pending_events is not None else []
+    )
+    local_events.append(
+        (
+            "telemetry",
+            {
+                "event_uid": event.event_uid,
+                "node_code": source.code,
+                "scenario_tag": event.scenario_tag,
+                "timestamp": event.timestamp.isoformat(),
+            },
+            "telemetry",
+        )
     )
 
     if not detector_result.is_anomaly:
         if session:
             session.events_processed += 1
+        if commit:
+            try:
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
+            emit_batch(local_events)
         return {"detection": None, "incident": None, "anomaly": False}
 
     detection = ThreatDetection(
@@ -200,7 +245,6 @@ def persist_detection_and_incident(
     if session:
         session.events_processed += 1
         session.detections_created += 1
-    db.commit()
 
     detection_payload = {
         "id": detection.id,
@@ -223,8 +267,18 @@ def persist_detection_and_incident(
         "status": incident.status,
         "risk_score": incident.risk_score,
     }
-    emit("detection", detection_payload, "detection")
-    emit("incident", incident_payload, "incident")
-    emit("node", {"node_id": source.id, "code": source.code, "status": source.status, "risk_score": source.risk_score}, "node")
+    local_events.append(("detection", detection_payload, "detection"))
+    local_events.append(("incident", incident_payload, "incident"))
+    local_events.append(
+        ("node", {"node_id": source.id, "code": source.code, "status": source.status, "risk_score": source.risk_score}, "node")
+    )
+
+    if commit:
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        emit_batch(local_events)
 
     return {"detection": detection, "incident": incident, "assessment": risk_record, "anomaly": True}

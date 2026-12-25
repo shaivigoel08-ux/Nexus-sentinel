@@ -10,6 +10,8 @@ from typing import Any
 
 from fastapi import WebSocket, WebSocketDisconnect
 
+from app.core.config import settings
+
 logger = logging.getLogger("nexus.websocket")
 
 ALLOWED_CHANNELS = {"telemetry", "detection", "incident", "node", "simulation", "response", "notification"}
@@ -43,33 +45,69 @@ class ConnectionManager:
             else:
                 asyncio.run_coroutine_threadsafe(coro, loop)
 
-    async def connect(self, websocket: WebSocket, channels: set[str] | None = None) -> None:
+    async def connect(self, websocket: WebSocket, channels: set[str] | None = None) -> bool:
         self.bind_loop()
-        await websocket.accept()
+        origin = websocket.headers.get("origin")
+        if origin and origin.rstrip("/") not in settings.allowed_origins:
+            await websocket.close(code=1008, reason="Origin not allowed")
+            return False
+
         async with self._lock:
-            self._connections[websocket] = channels or set(ALLOWED_CHANNELS)
+            if len(self._connections) >= max(1, settings.max_websocket_connections):
+                await websocket.close(code=1013, reason="WebSocket connection limit reached")
+                return False
+            await websocket.accept()
+            self._connections[websocket] = set(channels) if channels else set(ALLOWED_CHANNELS)
+            subscribed = sorted(self._connections[websocket])
+
         await self.send_personal(
             websocket,
             {
                 "type": "connection",
                 "status": "connected",
-                "channels": sorted(self._connections[websocket]),
+                "channels": subscribed,
                 "timestamp": datetime.now(timezone.utc).isoformat(),
             },
         )
+        return True
 
     async def disconnect(self, websocket: WebSocket) -> None:
         async with self._lock:
             self._connections.pop(websocket, None)
 
+    async def close_all(self) -> None:
+        """Close all active WebSocket connections cleanly on application shutdown."""
+        async with self._lock:
+            sockets = list(self._connections.keys())
+            self._connections.clear()
+        if not sockets:
+            return
+        await asyncio.gather(
+            *(self._safe_close(ws) for ws in sockets),
+            return_exceptions=True,
+        )
+
+    @staticmethod
+    async def _safe_close(websocket: WebSocket) -> None:
+        try:
+            await asyncio.wait_for(websocket.close(code=1001, reason="Server shutting down"), timeout=2.0)
+        except Exception:
+            pass
+
+    async def _send_with_timeout(self, websocket: WebSocket, message: dict[str, Any]) -> None:
+        await asyncio.wait_for(
+            websocket.send_json(message),
+            timeout=max(0.1, settings.ws_send_timeout_seconds),
+        )
+
     async def send_personal(self, websocket: WebSocket, message: dict[str, Any]) -> None:
         try:
-            await websocket.send_json(message)
+            await self._send_with_timeout(websocket, message)
         except Exception:
             await self.disconnect(websocket)
 
     async def handle_client_message(self, websocket: WebSocket, raw: str) -> None:
-        if len(raw) > 4096:
+        if len(raw.encode("utf-8")) > settings.ws_max_message_bytes:
             await self.send_personal(websocket, {"type": "error", "detail": "Message too large"})
             return
         try:
@@ -112,7 +150,7 @@ class ConnectionManager:
         if not targets:
             return
         results = await asyncio.gather(
-            *(ws.send_json(message) for ws in targets),
+            *(self._send_with_timeout(ws, message) for ws in targets),
             return_exceptions=True,
         )
         dead = [ws for ws, result in zip(targets, results) if isinstance(result, Exception)]
@@ -128,7 +166,9 @@ manager = ConnectionManager()
 
 
 async def websocket_endpoint(websocket: WebSocket) -> None:
-    await manager.connect(websocket)
+    accepted = await manager.connect(websocket)
+    if not accepted:
+        return
     try:
         while True:
             raw = await websocket.receive_text()

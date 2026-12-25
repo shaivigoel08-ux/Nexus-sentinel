@@ -28,9 +28,17 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql://postgres:postgres@localhost:5432/nexus_sentinel"
     allow_sqlite_fallback: bool = False
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
+    db_pool_recycle_seconds: int = 280
+    db_pool_timeout_seconds: int = 15
+    db_connect_timeout_seconds: int = 10
+    db_startup_max_retries: int = 3
+    db_startup_retry_delay_seconds: float = 2.0
 
     frontend_url: str = "http://localhost:3000"
     frontend_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    trusted_proxy_headers: bool = False
 
     analyst_api_key: str = ""
     llm_api_key: str = ""
@@ -43,6 +51,15 @@ class Settings(BaseSettings):
     simulation_tick_seconds: float = 2.0
     max_request_bytes: int = 1_048_576
     rate_limit_per_minute: int = 600
+    rate_limit_max_keys: int = 5000
+    max_telemetry_events: int = 25000
+    max_detections: int = 10000
+    max_audit_logs: int = 50000
+    retention_batch_size: int = 500
+    retention_tick_interval: int = 50
+    max_websocket_connections: int = 100
+    ws_send_timeout_seconds: float = 5.0
+    ws_max_message_bytes: int = 4096
 
     @field_validator("frontend_origins")
     @classmethod
@@ -64,23 +81,43 @@ class Settings(BaseSettings):
         path.mkdir(parents=True, exist_ok=True)
         return path
 
+    @staticmethod
+    def normalize_database_url(url: str) -> str:
+        """Ensure PostgreSQL URLs use the installed psycopg v3 SQLAlchemy dialect."""
+        cleaned = url.strip()
+        if cleaned.startswith("postgres://"):
+            return "postgresql+psycopg://" + cleaned[len("postgres://") :]
+        if cleaned.startswith("postgresql://"):
+            return "postgresql+psycopg://" + cleaned[len("postgresql://") :]
+        return cleaned
+
+    @staticmethod
+    def psycopg_connect_url(url: str) -> str:
+        """Convert SQLAlchemy psycopg URL back to standard postgresql:// for raw psycopg.connect."""
+        cleaned = url.strip()
+        if cleaned.startswith("postgresql+psycopg://"):
+            return "postgresql://" + cleaned[len("postgresql+psycopg://") :]
+        if cleaned.startswith("postgres://"):
+            return "postgresql://" + cleaned[len("postgres://") :]
+        return cleaned
+
     @property
     def effective_database_url(self) -> str:
-        """Return configured DB URL, optionally falling back to local SQLite."""
-        url = self.database_url
+        """Return normalized DB URL, optionally falling back to local SQLite."""
+        url = self.normalize_database_url(self.database_url)
         if url.startswith("sqlite:"):
             return url
         if self.allow_sqlite_fallback and self._postgres_unreachable(url):
             return f"sqlite:///{BACKEND_DIR / 'nexus_sentinel.db'}"
         return url
 
-    @staticmethod
-    def _postgres_unreachable(url: str) -> bool:
+    @classmethod
+    def _postgres_unreachable(cls, url: str) -> bool:
         try:
             import psycopg
 
             # Short connect timeout so local startup never hangs without Docker.
-            conn = psycopg.connect(url, connect_timeout=1)
+            conn = psycopg.connect(cls.psycopg_connect_url(url), connect_timeout=2)
             conn.close()
             return False
         except Exception:

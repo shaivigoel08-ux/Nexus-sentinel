@@ -216,6 +216,8 @@ def ingest_synthetic_telemetry_record(
         detector_result=result,
         classification=classification,
         session=None,
+        commit=False,
+        pending_events=[],
     )
 
 

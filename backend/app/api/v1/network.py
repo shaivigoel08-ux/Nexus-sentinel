@@ -12,7 +12,12 @@ from sqlalchemy.orm import Session
 from app.database.session import get_db
 from app.models.sentinel import NetworkConnection, NetworkNode, SecurityIncident, TelemetryEvent, ThreatDetection
 from app.schemas.sentinel import NetworkConnectionOut, NetworkNodeOut, TopologyResponse
-from app.services.queries import build_topology, connection_to_out, node_to_out
+from app.services.queries import (
+    build_topology,
+    connections_to_out,
+    node_to_out,
+    nodes_to_out,
+)
 
 router = APIRouter(prefix="/network", tags=["network"])
 
@@ -34,10 +39,14 @@ def list_nodes(
     if search:
         pattern = f"%{search.strip()}%"
         query = query.where((NetworkNode.code.ilike(pattern)) | (NetworkNode.name.ilike(pattern)))
-    total = len(db.scalars(query).all())
-    rows = db.scalars(query.order_by(NetworkNode.tier, NetworkNode.id).offset((page - 1) * page_size).limit(page_size)).all()
+    total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
+    rows = list(
+        db.scalars(
+            query.order_by(NetworkNode.tier, NetworkNode.id).offset((page - 1) * page_size).limit(page_size)
+        ).all()
+    )
     return {
-        "items": [node_to_out(db, row).model_dump(mode="json") for row in rows],
+        "items": [item.model_dump(mode="json") for item in nodes_to_out(db, rows)],
         "pagination": {"total": total, "page": page, "page_size": page_size, "pages": max(1, (total + page_size - 1) // page_size)},
     }
 
@@ -56,15 +65,23 @@ def get_node_intelligence(node_id: int, db: Session = Depends(get_db)):
     if not node:
         raise HTTPException(status_code=404, detail="Node not found")
 
-    connections = db.scalars(
-        select(NetworkConnection).where(
-            (NetworkConnection.source_id == node_id) | (NetworkConnection.target_id == node_id)
-        )
-    ).all()
+    connections = list(
+        db.scalars(
+            select(NetworkConnection).where(
+                (NetworkConnection.source_id == node_id) | (NetworkConnection.target_id == node_id)
+            )
+        ).all()
+    )
+    other_ids = {conn.target_id if conn.source_id == node_id else conn.source_id for conn in connections}
+    others = (
+        {n.id: n for n in db.scalars(select(NetworkNode).where(NetworkNode.id.in_(other_ids))).all()}
+        if other_ids
+        else {}
+    )
     connected_systems = []
     for conn in connections:
         other_id = conn.target_id if conn.source_id == node_id else conn.source_id
-        other = db.get(NetworkNode, other_id)
+        other = others.get(other_id)
         if other:
             connected_systems.append(
                 {
@@ -153,10 +170,12 @@ def list_connections(
     query = select(NetworkConnection)
     if active is not None:
         query = query.where(NetworkConnection.active == active)
-    total = len(db.scalars(query).all())
-    rows = db.scalars(query.order_by(NetworkConnection.id).offset((page - 1) * page_size).limit(page_size)).all()
+    total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
+    rows = list(
+        db.scalars(query.order_by(NetworkConnection.id).offset((page - 1) * page_size).limit(page_size)).all()
+    )
     return {
-        "items": [connection_to_out(db, r).model_dump(mode="json") for r in rows],
+        "items": [item.model_dump(mode="json") for item in connections_to_out(db, rows)],
         "pagination": {"total": total, "page": page, "page_size": page_size, "pages": max(1, (total + page_size - 1) // page_size)},
     }
 
