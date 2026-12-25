@@ -14,8 +14,8 @@ NEXUS SENTINEL combines a FastAPI backend, a scikit-learn anomaly detection pipe
 - **Network Topology (`/network`)**: Interactive node-and-link visualization powered by Cytoscape.
 - **Telemetry (`/telemetry`)**: Synthetic host and network telemetry monitoring.
 - **Threat Detection (`/detection`)**: `IsolationForest` + `StandardScaler` anomaly scoring across five synthetic anomaly categories (see [ML Evaluation](docs/ML_EVALUATION.md)).
-- **Incidents & Response (`/incidents`)**: Incident lifecycle tracking and simulated containment actions protected by an analyst approval token (`X-Analyst-Token`).
-- **Decision Intelligence (`/intelligence`)**: Deterministic response recommendations with optional OpenAI-compatible LLM narrative enrichment.
+- **Incidents & Response (`/incidents`)**: Incident lifecycle tracking, audit timelines, and analyst triage notes.
+- **Decision Intelligence (`/intelligence`)**: Deterministic risk reasoning, evidence synthesis, and token-gated simulated containment/recovery (`approval_token` in the request body matched against `ANALYST_API_KEY`).
 - **Simulation (`/simulation`)**: Configurable synthetic attack/anomaly scenario runner with periodic ticks.
 - **Analytics (`/analytics`)**: Detection, risk, and incident metrics visualized with Recharts.
 
@@ -57,8 +57,14 @@ Nexus-sentinel/
 │   ├── .env.example              # Frontend environment template
 │   └── package.json
 ├── docs/
-│   └── ML_EVALUATION.md          # Synthetic anomaly detection evaluation report
-└── docker-compose.yml            # Local PostgreSQL service
+│   ├── ARCHITECTURE.md           # System architecture & data flow
+│   ├── API_CONTRACT.md           # REST & WebSocket endpoints
+│   ├── DEVELOPMENT.md            # Local setup, migrations & workflows
+│   ├── ML_EVALUATION.md          # Synthetic anomaly detection evaluation report
+│   └── QUALITY_AUDIT.md          # Verification results & security notes
+├── .gitignore
+├── docker-compose.yml            # Local PostgreSQL service
+└── README.md
 ```
 
 ## Getting Started
@@ -109,7 +115,7 @@ Open `http://localhost:3000` in your browser.
 | `ALLOW_SQLITE_FALLBACK` | Fall back to `nexus_sentinel.db` if Postgres is unreachable | `true` (in `.env.example`) |
 | `FRONTEND_URL` | Primary frontend origin for CORS | `http://localhost:3000` |
 | `FRONTEND_ORIGINS` | Comma-separated allowed CORS origins | `http://localhost:3000,http://127.0.0.1:3000` |
-| `ANALYST_API_KEY` | Token required via `X-Analyst-Token` for analyst actions | `nexus-local-analyst-token` |
+| `ANALYST_API_KEY` | Secret matched against `approval_token` for containment/rejection/recovery | change me (local example only) |
 | `LLM_API_KEY` | Optional API key for LLM explanation enrichment | *(empty)* |
 | `LLM_BASE_URL` | Optional OpenAI-compatible base URL | *(empty)* |
 | `LLM_MODEL` | Optional LLM model name | *(empty)* |
@@ -123,7 +129,7 @@ Open `http://localhost:3000` in your browser.
 |---|---|---|
 | `NEXT_PUBLIC_API_URL` | Backend REST API base URL | `http://127.0.0.1:8010/api/v1` |
 | `NEXT_PUBLIC_WS_URL` | Backend WebSocket URL | `ws://127.0.0.1:8010/ws` |
-| `NEXT_PUBLIC_ANALYST_TOKEN` | Analyst token sent with protected actions | `nexus-local-analyst-token` |
+| `NEXT_PUBLIC_ANALYST_TOKEN` | Optional local-dev convenience prefill for the analyst token field (left blank in `.env.example`; do not commit a real secret) | *(empty)* |
 
 ## Testing & Verification
 
@@ -152,3 +158,12 @@ npm run lint
 npm run typecheck
 npm run build
 ```
+
+### Further Reading
+
+- [Architecture & Data Flow](docs/ARCHITECTURE.md)
+- [API & WebSocket Contract](docs/API_CONTRACT.md)
+- [Development Guide](docs/DEVELOPMENT.md)
+- [Quality Audit & Verification](docs/QUALITY_AUDIT.md)
+
+> **Security note:** `NEXT_PUBLIC_*` variables are embedded in client bundles. `NEXT_PUBLIC_ANALYST_TOKEN` is a sandbox convenience only; a production deployment must issue short-lived approval tokens from a server-side authenticated session and keep the approval secret exclusively on the backend.
