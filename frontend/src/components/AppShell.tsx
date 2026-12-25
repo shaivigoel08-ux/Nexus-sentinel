@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useSentinel } from "@/contexts/SentinelContext";
-import { API_BASE } from "@/services/api";
+import { API_CONFIG_ERROR, API_DOCS_URL } from "@/services/api";
 import { Badge } from "@/components/ui";
 
 const NAV = [
@@ -153,7 +153,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex items-center gap-2.5">
             {simulation && <Badge value={simulation.status} label={`SIM ${simulation.status}`} />}
-            <span className={`chip ${ws.cls}`}>
+            <span className={`chip ${ws.cls}`} title={API_CONFIG_ERROR ?? undefined}>
               <span
                 className={`h-1.5 w-1.5 rounded-full bg-current ${
                   connectionState === "connected" ? "animate-pulse" : ""
@@ -165,14 +165,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="hidden font-mono text-[10px] text-muted md:inline">
               {liveEvents.length} WS events
             </span>
-            <a
-              href={`${new URL(API_BASE).origin}/docs`}
-              target="_blank"
-              rel="noreferrer"
-              className="hidden items-center gap-1 text-[11px] text-muted hover:text-cyan-glow md:inline-flex"
-            >
-              API <ExternalLink className="h-3 w-3" />
-            </a>
+            {API_DOCS_URL && (
+              <a
+                href={API_DOCS_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="hidden items-center gap-1 text-[11px] text-muted hover:text-cyan-glow md:inline-flex"
+              >
+                API <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
           </div>
         </header>
 
