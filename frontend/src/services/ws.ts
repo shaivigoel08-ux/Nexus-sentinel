@@ -1,3 +1,5 @@
+import { resolveWsConfig } from "@/services/config";
+
 export type ConnectionState = "connecting" | "connected" | "reconnecting" | "disconnected";
 
 export interface WsEvent {
@@ -10,7 +12,7 @@ export interface WsEvent {
 type StateListener = (state: ConnectionState, attempt: number) => void;
 type MessageListener = (event: WsEvent) => void;
 
-const WS_URL = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8000/ws";
+const wsConfig = resolveWsConfig();
 
 class SentinelSocket {
   private socket: WebSocket | null = null;
@@ -36,6 +38,10 @@ class SentinelSocket {
   }
 
   start() {
+    if (typeof window === "undefined" || !wsConfig.url) {
+      this.setState("disconnected");
+      return;
+    }
     if (!this.stopped) return;
     this.stopped = false;
     this.connect();
@@ -56,11 +62,14 @@ class SentinelSocket {
   }
 
   private connect() {
-    if (this.stopped) return;
+    if (this.stopped || typeof window === "undefined" || !wsConfig.url) {
+      this.setState("disconnected");
+      return;
+    }
     this.setState(this.reconnectAttempts === 0 ? "connecting" : "reconnecting");
     let socket: WebSocket;
     try {
-      socket = new WebSocket(WS_URL);
+      socket = new WebSocket(wsConfig.url);
     } catch {
       this.scheduleReconnect();
       return;

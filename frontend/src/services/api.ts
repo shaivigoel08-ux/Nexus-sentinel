@@ -1,4 +1,10 @@
-export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+import { resolveApiConfig } from "@/services/config";
+
+const apiConfig = resolveApiConfig();
+
+export const API_BASE = apiConfig.baseUrl ?? "";
+export const API_DOCS_URL = apiConfig.docsUrl;
+export const API_CONFIG_ERROR = apiConfig.error;
 
 export class ApiError extends Error {
   status: number;
@@ -13,15 +19,36 @@ export class ApiError extends Error {
 }
 
 function buildUrl(path: string, params?: Record<string, string | number | boolean | undefined | null>): string {
-  const url = new URL(`${API_BASE.replace(/\/$/, "")}/${path.replace(/^\//, "")}`);
-  if (params) {
-    for (const [key, value] of Object.entries(params)) {
-      if (value !== undefined && value !== null && value !== "") {
-        url.searchParams.set(key, String(value));
-      }
+  if (apiConfig.error || !apiConfig.baseUrl) {
+    throw new ApiError(0, apiConfig.error || "API base URL is not configured");
+  }
+  const cleanBase = apiConfig.baseUrl === "/" ? "" : apiConfig.baseUrl.replace(/\/+$/, "");
+  const cleanPath = path.replace(/^\/+/, "");
+  const basePath = `${cleanBase}/${cleanPath}`;
+  if (!params) return basePath;
+
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") {
+      search.set(key, String(value));
     }
   }
-  return url.toString();
+  const qs = search.toString();
+  return qs ? `${basePath}?${qs}` : basePath;
+}
+
+async function safeFetch(url: string, init: RequestInit): Promise<Response> {
+  if (typeof window === "undefined") {
+    throw new ApiError(0, "Backend requests are only executed in the browser.");
+  }
+  try {
+    return await fetch(url, init);
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw err;
+    }
+    throw new ApiError(0, "Backend unavailable: unable to reach the NEXUS SENTINEL API server.");
+  }
 }
 
 export async function apiGet<T>(
@@ -29,7 +56,7 @@ export async function apiGet<T>(
   params?: Record<string, string | number | boolean | undefined | null>,
   signal?: AbortSignal,
 ): Promise<T> {
-  const response = await fetch(buildUrl(path, params), {
+  const response = await safeFetch(buildUrl(path, params), {
     method: "GET",
     headers: { Accept: "application/json" },
     cache: "no-store",
@@ -58,7 +85,7 @@ export async function apiPost<T>(
   body: Record<string, unknown> = {},
   headers: Record<string, string> = {},
 ): Promise<T> {
-  const response = await fetch(buildUrl(path), {
+  const response = await safeFetch(buildUrl(path), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -81,7 +108,7 @@ export async function apiPost<T>(
 }
 
 export async function apiPatch<T>(path: string, body: Record<string, unknown>): Promise<T> {
-  const response = await fetch(buildUrl(path), {
+  const response = await safeFetch(buildUrl(path), {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(body),
