@@ -13,7 +13,7 @@ from app.core.security import sanitize_text
 from app.models.sentinel import SecurityIncident, utcnow
 from app.schemas.sentinel import IncidentPatchRequest, SecurityIncidentOut
 from app.services.detection import append_timeline, audit, emit
-from app.services.queries import incident_to_out, paginate
+from app.services.queries import incident_to_out, incidents_to_out, paginate
 
 router = APIRouter(prefix="/incidents", tags=["incidents"])
 
@@ -32,11 +32,13 @@ def list_incidents(
     if status:
         query = query.where(SecurityIncident.status == status)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
-    rows = db.scalars(
-        query.order_by(SecurityIncident.created_at.desc()).offset((page - 1) * page_size).limit(page_size)
-    ).all()
+    rows = list(
+        db.scalars(
+            query.order_by(SecurityIncident.created_at.desc()).offset((page - 1) * page_size).limit(page_size)
+        ).all()
+    )
     return {
-        "items": [incident_to_out(db, r).model_dump(mode="json") for r in rows],
+        "items": [item.model_dump(mode="json") for item in incidents_to_out(db, rows)],
         "pagination": paginate(total, page, page_size),
     }
 

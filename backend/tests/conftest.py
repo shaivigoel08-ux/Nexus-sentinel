@@ -51,6 +51,7 @@ def patch_runtime(test_engine, TestSession):
         patch.object(engine_module, "SessionLocal", TestSession),
         patch.object(main_module, "get_db", get_test_db),
         patch.object(db_session, "get_db", get_test_db),
+        patch.object(settings, "analyst_api_key", settings.analyst_api_key or "test-analyst-key"),
         patch.object(settings, "simulation_tick_seconds", 0.05),
     ):
         with TestSession() as db:

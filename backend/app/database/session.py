@@ -15,14 +15,25 @@ from app.database.base import Base
 _effective_url = settings.effective_database_url
 _is_sqlite = _effective_url.startswith("sqlite:")
 
-connect_args: dict[str, Any] = {"check_same_thread": False} if _is_sqlite else {}
-engine: Engine = create_engine(
-    _effective_url,
-    connect_args=connect_args,
-    pool_pre_ping=True,
-    pool_recycle=3600,
-    future=True,
-)
+if _is_sqlite:
+    engine: Engine = create_engine(
+        _effective_url,
+        connect_args={"check_same_thread": False},
+        pool_pre_ping=True,
+        pool_recycle=3600,
+        future=True,
+    )
+else:
+    engine: Engine = create_engine(
+        _effective_url,
+        connect_args={"connect_timeout": settings.db_connect_timeout_seconds},
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+        pool_recycle=settings.db_pool_recycle_seconds,
+        pool_timeout=settings.db_pool_timeout_seconds,
+        pool_pre_ping=True,
+        future=True,
+    )
 
 if _is_sqlite:
     @event.listens_for(engine, "connect")

@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import numpy as np
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -18,19 +18,26 @@ from app.ml.features import build_feature_dict
 from app.models.sentinel import (
     AIRecommendation,
     AuditLog,
+    Department,
     NetworkConnection,
     NetworkNode,
+    NetworkSubnet,
+    NetworkZone,
     ResponseAction,
     RiskAssessment,
     SecurityIncident,
+    SegmentationPolicy,
     SimulationSession,
     TelemetryEvent,
     ThreatDetection,
+    TopologySnapshot,
     User,
     utcnow,
 )
 from app.services.risk import compute_risk_assessment
 from app.services.intelligence import build_recommendations
+from app.twin.generator import backfill_enterprise_twin, seed_enterprise_twin
+from app.twin.policy import ensure_default_policies
 
 NODE_COMPOSITION = (
     ("gateway", 6, 0),
@@ -61,6 +68,8 @@ def uid(prefix: str) -> str:
 
 
 def clear_demo_data(db: Session) -> None:
+    db.execute(update(NetworkSubnet).values(gateway_node_id=None))
+    db.execute(update(NetworkConnection).values(policy_rule_id=None))
     for model in (
         ResponseAction,
         AIRecommendation,
@@ -69,7 +78,12 @@ def clear_demo_data(db: Session) -> None:
         ThreatDetection,
         TelemetryEvent,
         NetworkConnection,
+        SegmentationPolicy,
         NetworkNode,
+        NetworkSubnet,
+        NetworkZone,
+        Department,
+        TopologySnapshot,
         SimulationSession,
         AuditLog,
     ):
@@ -94,84 +108,7 @@ def create_default_user(db: Session) -> None:
 
 
 def seed_nodes_and_connections(db: Session, seed: int = 42) -> list[NetworkNode]:
-    rng = np.random.default_rng(seed)
-    nodes: list[NetworkNode] = []
-    by_type: dict[str, list[NetworkNode]] = {}
-    code_counters: dict[str, int] = {}
-
-    prefixes = {"gateway": "GW", "cloud": "CLD", "server": "SRV", "database": "DB", "endpoint": "EPT"}
-    ip_octets = iter(
-        (a, b, c, d)
-        for a in (10, 192, 198, 203)
-        for b in range(0, 12)
-        for c in range(0, 12)
-        for d in range(1, 255)
-    )
-
-    for node_type, count, tier in NODE_COMPOSITION:
-        by_type[node_type] = []
-        for i in range(1, count + 1):
-            code_counters[node_type] = i
-            a, b, c, d = next(ip_octets)
-            ip = f"{a}.{b}.{c}.{d}"
-            node = NetworkNode(
-                code=f"NS-{prefixes[node_type]}-{i:03d}",
-                name=f"{node_type.title()} Node {i:03d}",
-                node_type=node_type,
-                status="healthy",
-                zone=ZONES[node_type],
-                criticality=CRITICALITY[node_type],
-                exposure=EXPOSURE[node_type],
-                synthetic_ip=ip,
-                risk_score=round(float(rng.uniform(3.0, 12.0)), 2),
-                tier=tier,
-            )
-            nodes.append(node)
-            by_type[node_type].append(node)
-    db.add_all(nodes)
-    db.flush()
-
-    pair_keys: set[tuple[int, int]] = set()
-    connections: list[NetworkConnection] = []
-
-    def link(src: NetworkNode, dst: NetworkNode) -> None:
-        if src.id == dst.id:
-            return
-        key = (min(src.id, dst.id), max(src.id, dst.id))
-        if key in pair_keys:
-            return
-        pair_keys.add(key)
-        connections.append(
-            NetworkConnection(
-                source_id=src.id,
-                target_id=dst.id,
-                link_type="backbone" if src.tier <= 1 else "service",
-                bandwidth_mbps=int(rng.choice([1000, 2000, 10000])),
-                latency_ms=round(float(rng.uniform(0.8, 8.0)), 2),
-                active=True,
-            )
-        )
-
-    # Hierarchical connectivity: each node has 1-3 deterministic upstream links.
-    for tier_idx in range(1, len(NODE_COMPOSITION)):
-        _, _, parent_tier = NODE_COMPOSITION[tier_idx - 1]
-        parents = [n for n in nodes if n.tier == parent_tier]
-        children = [n for n in nodes if n.tier == tier_idx]
-        for child in children:
-            degree = int(rng.integers(1, 4))
-            for parent in rng.choice(parents, size=min(degree, len(parents)), replace=False):
-                link(parent, child)
-            # A few lateral links for mesh realism.
-            if len(children) > 2 and rng.random() < 0.30:
-                peer = children[int(rng.integers(0, len(children)))]
-                link(child, peer)
-    for idx in range(len(nodes) - 1):
-        if nodes[idx].tier == 0 or (nodes[idx].tier == 1 and rng.random() < 0.25):
-            link(nodes[idx], nodes[idx + 1])
-
-    db.add_all(connections)
-    db.commit()
-    return nodes
+    return seed_enterprise_twin(db, seed=seed)
 
 
 def ingest_synthetic_telemetry_record(
@@ -216,6 +153,8 @@ def ingest_synthetic_telemetry_record(
         detector_result=result,
         classification=classification,
         session=None,
+        commit=False,
+        pending_events=[],
     )
 
 
@@ -304,8 +243,13 @@ def ensure_seeded(db: Session, seed: int = 42) -> dict[str, Any]:
         db.add(session)
         db.flush()
         nodes = seed_nodes_and_connections(db, seed=seed)
+        ensure_default_policies(db, commit=True)
         seed_historical_activity(db, nodes, seed=seed)
         return {"seeded": True, "nodes": len(nodes), "connections": db.query(NetworkConnection).count()}
+    if (db.scalar(select(func.count(TopologySnapshot.id))) or 0) == 0:
+        backfill_enterprise_twin(db, seed=seed)
+    if (db.scalar(select(func.count(SegmentationPolicy.id))) or 0) == 0:
+        ensure_default_policies(db, commit=True)
     return {"seeded": False, "nodes": node_count, "connections": db.query(NetworkConnection).count()}
 
 
