@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
@@ -15,10 +16,28 @@ from app.database.session import SessionLocal
 from app.models.sentinel import NetworkConnection, NetworkNode, SecurityIncident, SimulationSession
 from app.services.detection import audit, emit
 from app.services.seed import ensure_seeded, reset_and_reseed
-from app.services.telemetry import generate_telemetry_batch, prune_old_records
+from app.services.telemetry import generate_telemetry_batch, persist_campaign_events_slice, prune_old_records
 from app.simulation.scenarios import get_scenario
+from app.telemetry_engine.campaigns import (
+    CAMPAIGN_DEFINITIONS,
+    CampaignConfig,
+    CampaignGenerator,
+    GeneratedCampaign,
+)
+from app.telemetry_engine.normal import TopologyTrafficIndex
 
 logger = logging.getLogger("nexus.simulation")
+CAMPAIGN_EVENTS_PER_TICK = 2
+
+
+@dataclass
+class _CampaignCursor:
+    """Process-local cursor tracking coherent multi-tick campaign progression for one session."""
+
+    session_uid: str
+    campaign: GeneratedCampaign
+    next_index: int = 0
+    completed: bool = False
 
 
 class SimulationEngine:
@@ -26,6 +45,8 @@ class SimulationEngine:
         self._task: asyncio.Task | None = None
         self._lock = asyncio.Lock()
         self._tick_counter: int = 0
+        self._campaign_run_id: int = 0
+        self._campaign_cursor: _CampaignCursor | None = None
 
     @staticmethod
     def _current(db: Session) -> SimulationSession:
@@ -69,7 +90,10 @@ class SimulationEngine:
 
     async def start(self, scenario: str, target_node_code: str | None, seed: int) -> dict[str, Any]:
         async with self._lock:
-            self._stop_task()
+            await self._stop_task()
+            self._tick_counter = 0
+            self._campaign_run_id += 1
+            self._campaign_cursor = None
             with SessionLocal() as db:
                 session = self._current(db)
                 scenario_info = get_scenario(scenario)
@@ -93,7 +117,7 @@ class SimulationEngine:
 
     async def pause(self) -> dict[str, Any]:
         async with self._lock:
-            self._stop_task()
+            await self._stop_task()
             with SessionLocal() as db:
                 session = self._current(db)
                 if session.status == "running":
@@ -120,14 +144,16 @@ class SimulationEngine:
                 audit(db, "simulation", "simulation.resume", "simulation_session", session.session_uid)
                 payload = self.status(db)
             emit("simulation", payload, "simulation")
-            self._stop_task()
+            await self._stop_task()
             self._task = asyncio.create_task(self._run_loop(scenario, target, seed))
             return payload
 
     async def reset(self, seed: int = 42) -> dict[str, Any]:
         async with self._lock:
-            self._stop_task()
+            await self._stop_task()
             self._tick_counter = 0
+            self._campaign_run_id += 1
+            self._campaign_cursor = None
             with SessionLocal() as db:
                 reset_and_reseed(db, seed=seed)
                 session = self._current(db)
@@ -145,14 +171,29 @@ class SimulationEngine:
             emit("simulation", payload, "simulation")
             return payload
 
-    def _stop_task(self) -> None:
-        if self._task and not self._task.done():
-            self._task.cancel()
+    async def _stop_task(self) -> None:
+        task = self._task
+        if task is not None:
+            current = asyncio.current_task()
+            if not task.done():
+                task.cancel()
+                if task is not current:
+                    try:
+                        await task
+                    except asyncio.CancelledError:
+                        pass
+            elif task is not current:
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+                except Exception:
+                    logger.exception("Previous simulation task ended with an error")
         self._task = None
 
     async def shutdown(self) -> None:
         async with self._lock:
-            self._stop_task()
+            await self._stop_task()
 
     async def _run_loop(self, scenario: str, target: str | None, seed: int) -> None:
         try:
@@ -169,6 +210,38 @@ class SimulationEngine:
                 db.commit()
             emit("simulation", {"status": "paused", "reason": "tick_error"}, "simulation")
 
+    def _ensure_campaign_cursor(
+        self,
+        db: Session,
+        session: SimulationSession,
+        scenario: str,
+        target: str | None,
+        seed: int,
+    ) -> _CampaignCursor:
+        if self._campaign_cursor is not None and self._campaign_cursor.session_uid == session.session_uid:
+            return self._campaign_cursor
+
+        index = TopologyTrafficIndex.from_db(db)
+        connections = list(db.scalars(select(NetworkConnection).order_by(NetworkConnection.id)).all())
+        target_node_id = db.scalar(select(NetworkNode.id).where(NetworkNode.code == target)) if target else None
+        gen = CampaignGenerator(index, connections=connections)
+        campaign = gen.generate_campaign(
+            CampaignConfig(
+                scenario_id=scenario,
+                campaign_uid=f"SIM-{session.session_uid}-{self._campaign_run_id}-{seed}",
+                target_node_id=target_node_id,
+                seed=seed,
+                max_events=100,
+            )
+        )
+        self._campaign_cursor = _CampaignCursor(
+            session_uid=session.session_uid,
+            campaign=campaign,
+            next_index=0,
+            completed=(len(campaign.events) == 0),
+        )
+        return self._campaign_cursor
+
     async def _tick(self, scenario: str, target: str | None, seed: int) -> None:
         self._tick_counter += 1
         tick_seed = seed * 1000 + self._tick_counter
@@ -176,9 +249,23 @@ class SimulationEngine:
             session = self._current(db)
             if session.status != "running":
                 return
-            # 3 normal background events + 1 scenario event each tick.
+            # 3 normal background events + bounded progression for scenario/campaign each tick.
             generate_telemetry_batch(db, count=3, scenario="normal", seed=tick_seed, simulation_session=session)
-            if scenario != "normal":
+            if scenario in CAMPAIGN_DEFINITIONS:
+                cursor = self._ensure_campaign_cursor(db, session, scenario, target, seed)
+                if not cursor.completed and cursor.next_index < len(cursor.campaign.events):
+                    batch = cursor.campaign.events[cursor.next_index : cursor.next_index + CAMPAIGN_EVENTS_PER_TICK]
+                    persist_campaign_events_slice(
+                        db,
+                        batch,
+                        start_offset=cursor.next_index,
+                        simulation_session=session,
+                    )
+                    # Advance cursor only after DB commit succeeds
+                    cursor.next_index += len(batch)
+                    if cursor.next_index >= len(cursor.campaign.events):
+                        cursor.completed = True
+            elif scenario != "normal":
                 generate_telemetry_batch(
                     db,
                     count=1,

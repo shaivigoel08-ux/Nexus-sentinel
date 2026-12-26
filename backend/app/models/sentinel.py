@@ -269,11 +269,39 @@ class TelemetryEvent(Base):
     duration_ms: Mapped[float] = mapped_column(Float, default=120.0, nullable=False)
 
     protocol: Mapped[str] = mapped_column(String(24), default="HTTPS", nullable=False)
+    destination_port: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     scenario_tag: Mapped[str] = mapped_column(String(64), default="normal", nullable=False)
     synthetic_label: Mapped[str] = mapped_column(String(32), default="normal", nullable=False)
 
+    # Phase 3 internal ground-truth and provenance metadata (never passed to ML FEATURE_NAMES)
+    campaign_uid: Mapped[Optional[str]] = mapped_column(String(48), nullable=True, index=True)
+    campaign_stage: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    ground_truth_category: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    is_policy_violation: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    dataset_uid: Mapped[Optional[str]] = mapped_column(
+        String(48), ForeignKey("telemetry_datasets.dataset_uid", ondelete="SET NULL"), nullable=True, index=True
+    )
+
     source_node: Mapped["NetworkNode"] = relationship("NetworkNode", foreign_keys=[source_node_id], back_populates="telemetry")
     detections: Mapped[list["ThreatDetection"]] = relationship(back_populates="telemetry_event")
+    dataset: Mapped[Optional["TelemetryDataset"]] = relationship(back_populates="events")
+
+
+class TelemetryDataset(Base):
+    __tablename__ = "telemetry_datasets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    dataset_uid: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), default="synthetic-dataset", nullable=False)
+    generator_version: Mapped[str] = mapped_column(String(32), default="3.0.0", nullable=False)
+    schema_version: Mapped[str] = mapped_column(String(32), default="3.1.0", nullable=False)
+    seed: Mapped[int] = mapped_column(Integer, default=42, nullable=False)
+    config: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    event_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    label_distribution: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    events: Mapped[list["TelemetryEvent"]] = relationship(back_populates="dataset")
 
 
 class ThreatDetection(Base):
