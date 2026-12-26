@@ -7,6 +7,7 @@ from typing import Any, Optional
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     DateTime,
     Float,
     ForeignKey,
@@ -40,6 +41,106 @@ class User(Base):
     audit_logs: Mapped[list["AuditLog"]] = relationship(back_populates="user")
 
 
+class Department(Base):
+    __tablename__ = "departments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    business_unit: Mapped[str] = mapped_column(String(120), nullable=False)
+    owner_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    owner_email: Mapped[str] = mapped_column(String(160), nullable=False)
+    criticality_tier: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    nodes: Mapped[list["NetworkNode"]] = relationship(back_populates="department")
+
+
+class NetworkZone(Base):
+    __tablename__ = "network_zones"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    security_level: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    cidr_block: Mapped[str] = mapped_column(String(32), nullable=False)
+    isolation_policy: Mapped[str] = mapped_column(String(64), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+
+    subnets: Mapped[list["NetworkSubnet"]] = relationship(back_populates="zone", cascade="all, delete-orphan")
+    nodes: Mapped[list["NetworkNode"]] = relationship(back_populates="network_zone")
+
+
+class NetworkSubnet(Base):
+    __tablename__ = "network_subnets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    zone_id: Mapped[int] = mapped_column(ForeignKey("network_zones.id", ondelete="CASCADE"), nullable=False, index=True)
+    cidr: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    vlan_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    gateway_ip: Mapped[str] = mapped_column(String(45), nullable=False)
+    gateway_node_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("network_nodes.id", ondelete="SET NULL", use_alter=True, name="fk_subnet_gateway_node"),
+        nullable=True,
+    )
+
+    zone: Mapped["NetworkZone"] = relationship(back_populates="subnets")
+    nodes: Mapped[list["NetworkNode"]] = relationship(
+        "NetworkNode", foreign_keys="NetworkNode.subnet_id", back_populates="subnet"
+    )
+
+
+class TopologySnapshot(Base):
+    __tablename__ = "topology_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    version: Mapped[str] = mapped_column(String(32), nullable=False)
+    seed: Mapped[int] = mapped_column(Integer, nullable=False)
+    node_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    connection_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    parameters: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class SegmentationPolicy(Base):
+    __tablename__ = "segmentation_policies"
+    __table_args__ = (
+        UniqueConstraint("source_zone_id", "target_zone_id", "priority", name="uq_policy_zone_pair_priority"),
+        CheckConstraint("action IN ('allow', 'restrict', 'deny')", name="ck_policy_action"),
+        CheckConstraint(
+            "min_trust_level IN ('untrusted', 'dmz', 'internal', 'privileged')",
+            name="ck_policy_trust_level",
+        ),
+        Index("ix_policy_zone_lookup", "source_zone_id", "target_zone_id", "enabled", "priority"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    rule_uid: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    source_zone_id: Mapped[int] = mapped_column(
+        ForeignKey("network_zones.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    target_zone_id: Mapped[int] = mapped_column(
+        ForeignKey("network_zones.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    action: Mapped[str] = mapped_column(String(24), nullable=False)
+    allowed_protocols: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    allowed_ports: Mapped[list[int]] = mapped_column(JSON, default=list, nullable=False)
+    min_trust_level: Mapped[str] = mapped_column(String(24), default="internal", nullable=False)
+    priority: Mapped[int] = mapped_column(Integer, default=100, nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    source_zone: Mapped["NetworkZone"] = relationship("NetworkZone", foreign_keys=[source_zone_id])
+    target_zone: Mapped["NetworkZone"] = relationship("NetworkZone", foreign_keys=[target_zone_id])
+    connections: Mapped[list["NetworkConnection"]] = relationship(back_populates="policy_rule")
+
+
 class NetworkNode(Base):
     __tablename__ = "network_nodes"
 
@@ -54,9 +155,31 @@ class NetworkNode(Base):
     synthetic_ip: Mapped[str] = mapped_column(String(45), nullable=False)
     risk_score: Mapped[float] = mapped_column(Float, default=5.0, nullable=False)
     tier: Mapped[int] = mapped_column(Integer, default=2, nullable=False)
+    asset_uid: Mapped[Optional[str]] = mapped_column(String(48), unique=True, nullable=True, index=True)
+    hostname: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    mac_address: Mapped[Optional[str]] = mapped_column(String(17), nullable=True)
+    os_name: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    service_roles: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    lifecycle_status: Mapped[str] = mapped_column(String(24), default="active", nullable=False)
+    owner: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    department_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("departments.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    zone_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("network_zones.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    subnet_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("network_subnets.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    department: Mapped[Optional["Department"]] = relationship("Department", back_populates="nodes")
+    network_zone: Mapped[Optional["NetworkZone"]] = relationship("NetworkZone", back_populates="nodes")
+    subnet: Mapped[Optional["NetworkSubnet"]] = relationship(
+        "NetworkSubnet", foreign_keys=[subnet_id], back_populates="nodes"
     )
 
     outgoing: Mapped[list["NetworkConnection"]] = relationship(
@@ -82,6 +205,14 @@ class NetworkConnection(Base):
     __tablename__ = "network_connections"
     __table_args__ = (
         UniqueConstraint("source_id", "target_id", name="uq_connection_pair"),
+        CheckConstraint(
+            "policy_status IN ('permitted', 'restricted', 'prohibited', 'unclassified')",
+            name="ck_connection_policy_status",
+        ),
+        CheckConstraint(
+            "enforcement_state IN ('unblocked', 'restricted', 'blocked')",
+            name="ck_connection_enforcement_state",
+        ),
         Index("ix_connections_active", "active"),
     )
 
@@ -92,10 +223,26 @@ class NetworkConnection(Base):
     bandwidth_mbps: Mapped[int] = mapped_column(Integer, default=1000, nullable=False)
     latency_ms: Mapped[float] = mapped_column(Float, default=2.5, nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    allowed_protocols: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    allowed_ports: Mapped[list[int]] = mapped_column(JSON, default=list, nullable=False)
+    direction: Mapped[str] = mapped_column(String(24), default="bidirectional", nullable=False)
+    purpose: Mapped[str] = mapped_column(String(64), default="service_traffic", nullable=False)
+    trust_level: Mapped[str] = mapped_column(String(24), default="internal", nullable=False)
+    policy_status: Mapped[str] = mapped_column(String(24), default="unclassified", nullable=False, index=True)
+    policy_rule_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("segmentation_policies.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    violation_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    is_legacy: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    evaluated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    enforcement_state: Mapped[str] = mapped_column(String(24), default="unblocked", nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     source: Mapped["NetworkNode"] = relationship("NetworkNode", foreign_keys=[source_id], back_populates="outgoing")
     target: Mapped["NetworkNode"] = relationship("NetworkNode", foreign_keys=[target_id], back_populates="incoming")
+    policy_rule: Mapped[Optional["SegmentationPolicy"]] = relationship(
+        "SegmentationPolicy", back_populates="connections"
+    )
 
 
 class TelemetryEvent(Base):

@@ -50,6 +50,17 @@ class NetworkNodeOut(ORMModel):
     updated_at: datetime
     connection_count: int = 0
     open_incident_count: int = 0
+    asset_uid: Optional[str] = None
+    hostname: Optional[str] = None
+    mac_address: Optional[str] = None
+    os_name: Optional[str] = None
+    service_roles: list[str] = Field(default_factory=list)
+    lifecycle_status: str = "active"
+    owner: Optional[str] = None
+    department_code: Optional[str] = None
+    department_name: Optional[str] = None
+    subnet_cidr: Optional[str] = None
+    vlan_id: Optional[int] = None
 
 
 class NetworkConnectionOut(ORMModel):
@@ -62,6 +73,106 @@ class NetworkConnectionOut(ORMModel):
     bandwidth_mbps: int
     latency_ms: float
     active: bool
+    allowed_protocols: list[str] = Field(default_factory=list)
+    allowed_ports: list[int] = Field(default_factory=list)
+    direction: str = "bidirectional"
+    purpose: str = "service_traffic"
+    trust_level: str = "internal"
+    policy_status: str = "unclassified"
+    policy_rule_id: Optional[int] = None
+    violation_reason: Optional[str] = None
+    is_legacy: bool = False
+    enforcement_state: str = "unblocked"
+
+
+class SegmentationPolicyOut(ORMModel):
+    id: int
+    rule_uid: str
+    name: str
+    source_zone_id: int
+    target_zone_id: int
+    source_zone_code: str = ""
+    target_zone_code: str = ""
+    action: str
+    allowed_protocols: list[str]
+    allowed_ports: list[int]
+    min_trust_level: str
+    priority: int
+    enabled: bool
+    description: str
+
+
+class PolicyEvaluateRequest(BaseModel):
+    source_code: str = Field(min_length=2, max_length=32)
+    destination_code: str = Field(min_length=2, max_length=32)
+    protocol: Optional[str] = Field(default=None, max_length=24)
+    destination_port: Optional[int] = Field(default=None, ge=1, le=65535)
+    direction: Literal["unidirectional", "bidirectional"] = "unidirectional"
+    source_trust_level: Optional[Literal["untrusted", "dmz", "internal", "privileged"]] = None
+    persist_audit: bool = False
+    approval_token: Optional[str] = Field(default=None, max_length=256)
+    actor: str = Field(default="soc-analyst", min_length=2, max_length=64)
+
+
+class ClassificationRunRequest(BaseModel):
+    batch_size: int = Field(default=500, ge=1, le=1000)
+    offset: int = Field(default=0, ge=0)
+    reevaluate: bool = False
+    mark_legacy: bool = True
+    approval_token: Optional[str] = Field(default=None, max_length=256)
+    actor: str = Field(default="soc-analyst", min_length=2, max_length=64)
+
+
+class ConnectionRemediationRequest(BaseModel):
+    action_type: Literal["block_connection", "restrict_connection", "restore_connection"]
+    approval_token: Optional[str] = Field(default=None, max_length=256)
+    actor: str = Field(default="soc-analyst", min_length=2, max_length=64)
+    reason: str = Field(default="Analyst-approved simulated segmentation remediation", min_length=3, max_length=500)
+    expected_enforcement_state: Optional[Literal["unblocked", "restricted", "blocked"]] = None
+
+
+class NetworkZoneOut(ORMModel):
+    id: int
+    code: str
+    name: str
+    security_level: int
+    cidr_block: str
+    isolation_policy: str
+    description: str
+    node_count: int = 0
+    subnet_count: int = 0
+
+
+class NetworkSubnetOut(ORMModel):
+    id: int
+    zone_id: int
+    zone_code: str = ""
+    cidr: str
+    vlan_id: int
+    name: str
+    gateway_ip: str
+    gateway_node_code: Optional[str] = None
+    node_count: int = 0
+
+
+class DepartmentOut(ORMModel):
+    id: int
+    code: str
+    name: str
+    business_unit: str
+    owner_name: str
+    owner_email: str
+    criticality_tier: int
+    asset_count: int = 0
+
+
+class TopologyMetadataOut(ORMModel):
+    version: str
+    seed: int
+    node_count: int
+    connection_count: int
+    parameters: dict[str, Any]
+    created_at: Optional[datetime] = None
 
 
 class TopologyResponse(BaseModel):

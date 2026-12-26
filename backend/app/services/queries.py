@@ -2,22 +2,32 @@
 
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, union_all
 from sqlalchemy.orm import Session
 
 from app.models.sentinel import (
+    Department,
     NetworkConnection,
     NetworkNode,
+    NetworkSubnet,
+    NetworkZone,
     SecurityIncident,
+    SegmentationPolicy,
     TelemetryEvent,
     ThreatDetection,
+    TopologySnapshot,
 )
 from app.schemas.sentinel import (
+    DepartmentOut,
     NetworkConnectionOut,
     NetworkNodeOut,
+    NetworkSubnetOut,
+    NetworkZoneOut,
     SecurityIncidentOut,
+    SegmentationPolicyOut,
     TelemetryEventOut,
     ThreatDetectionOut,
+    TopologyMetadataOut,
 )
 
 
@@ -42,6 +52,16 @@ def node_to_out(db: Session, node: NetworkNode) -> NetworkNodeOut:
     payload = NetworkNodeOut.model_validate(node)
     payload.connection_count = int(connections)
     payload.open_incident_count = int(open_incidents)
+    if node.department_id:
+        dept = db.get(Department, node.department_id)
+        if dept:
+            payload.department_code = dept.code
+            payload.department_name = dept.name
+    if node.subnet_id:
+        sub = db.get(NetworkSubnet, node.subnet_id)
+        if sub:
+            payload.subnet_cidr = sub.cidr
+            payload.vlan_id = sub.vlan_id
     return payload
 
 
@@ -58,6 +78,16 @@ def connection_to_out(db: Session, conn: NetworkConnection) -> NetworkConnection
         bandwidth_mbps=conn.bandwidth_mbps,
         latency_ms=conn.latency_ms,
         active=conn.active,
+        allowed_protocols=list(conn.allowed_protocols or []),
+        allowed_ports=list(conn.allowed_ports or []),
+        direction=conn.direction,
+        purpose=conn.purpose,
+        trust_level=conn.trust_level,
+        policy_status=conn.policy_status,
+        policy_rule_id=conn.policy_rule_id,
+        violation_reason=conn.violation_reason,
+        is_legacy=conn.is_legacy,
+        enforcement_state=conn.enforcement_state,
     )
 
 
@@ -139,11 +169,38 @@ def build_topology(db: Session):
         .all()
     )
 
+    dept_ids = {n.department_id for n in nodes if n.department_id}
+    subnet_ids = {n.subnet_id for n in nodes if n.subnet_id}
+    dept_meta = (
+        {
+            did: (code, name)
+            for did, code, name in db.query(Department.id, Department.code, Department.name)
+            .where(Department.id.in_(dept_ids))
+            .all()
+        }
+        if dept_ids
+        else {}
+    )
+    subnet_meta = (
+        {
+            sid: (cidr, vlan_id)
+            for sid, cidr, vlan_id in db.query(NetworkSubnet.id, NetworkSubnet.cidr, NetworkSubnet.vlan_id)
+            .where(NetworkSubnet.id.in_(subnet_ids))
+            .all()
+        }
+        if subnet_ids
+        else {}
+    )
+
     node_out = []
     for node in nodes:
         payload = NetworkNodeOut.model_validate(node)
         payload.connection_count = int(edge_counts.get(node.id, 0))
         payload.open_incident_count = int(inc_counts.get(node.id, 0))
+        if node.department_id and node.department_id in dept_meta:
+            payload.department_code, payload.department_name = dept_meta[node.department_id]
+        if node.subnet_id and node.subnet_id in subnet_meta:
+            payload.subnet_cidr, payload.vlan_id = subnet_meta[node.subnet_id]
         node_out.append(payload)
     conn_out = [
         NetworkConnectionOut(
@@ -156,6 +213,16 @@ def build_topology(db: Session):
             bandwidth_mbps=c.bandwidth_mbps,
             latency_ms=c.latency_ms,
             active=c.active,
+            allowed_protocols=list(c.allowed_protocols or []),
+            allowed_ports=list(c.allowed_ports or []),
+            direction=c.direction,
+            purpose=c.purpose,
+            trust_level=c.trust_level,
+            policy_status=c.policy_status,
+            policy_rule_id=c.policy_rule_id,
+            violation_reason=c.violation_reason,
+            is_legacy=c.is_legacy,
+            enforcement_state=c.enforcement_state,
         )
         for c in connections
     ]
@@ -176,15 +243,14 @@ def nodes_to_out(db: Session, nodes: list[NetworkNode]) -> list[NetworkNodeOut]:
     if not nodes:
         return []
     node_ids = [n.id for n in nodes]
-    edge_counts: dict[int, int] = {}
-    for nid, cnt in db.query(NetworkConnection.source_id, func.count(NetworkConnection.id)).where(
-        NetworkConnection.source_id.in_(node_ids)
-    ).group_by(NetworkConnection.source_id).all():
-        edge_counts[nid] = edge_counts.get(nid, 0) + int(cnt)
-    for nid, cnt in db.query(NetworkConnection.target_id, func.count(NetworkConnection.id)).where(
-        NetworkConnection.target_id.in_(node_ids)
-    ).group_by(NetworkConnection.target_id).all():
-        edge_counts[nid] = edge_counts.get(nid, 0) + int(cnt)
+    edge_union = union_all(
+        select(NetworkConnection.source_id.label("nid")).where(NetworkConnection.source_id.in_(node_ids)),
+        select(NetworkConnection.target_id.label("nid")).where(NetworkConnection.target_id.in_(node_ids)),
+    ).subquery()
+    edge_counts = {
+        nid: int(cnt)
+        for nid, cnt in db.query(edge_union.c.nid, func.count()).group_by(edge_union.c.nid).all()
+    }
 
     inc_counts = {
         nid: int(cnt)
@@ -197,11 +263,38 @@ def nodes_to_out(db: Session, nodes: list[NetworkNode]) -> list[NetworkNodeOut]:
         .all()
     }
 
+    dept_ids = {n.department_id for n in nodes if n.department_id}
+    subnet_ids = {n.subnet_id for n in nodes if n.subnet_id}
+    dept_meta = (
+        {
+            did: (code, name)
+            for did, code, name in db.query(Department.id, Department.code, Department.name)
+            .where(Department.id.in_(dept_ids))
+            .all()
+        }
+        if dept_ids
+        else {}
+    )
+    subnet_meta = (
+        {
+            sid: (cidr, vlan_id)
+            for sid, cidr, vlan_id in db.query(NetworkSubnet.id, NetworkSubnet.cidr, NetworkSubnet.vlan_id)
+            .where(NetworkSubnet.id.in_(subnet_ids))
+            .all()
+        }
+        if subnet_ids
+        else {}
+    )
+
     out: list[NetworkNodeOut] = []
     for node in nodes:
         payload = NetworkNodeOut.model_validate(node)
         payload.connection_count = edge_counts.get(node.id, 0)
         payload.open_incident_count = inc_counts.get(node.id, 0)
+        if node.department_id and node.department_id in dept_meta:
+            payload.department_code, payload.department_name = dept_meta[node.department_id]
+        if node.subnet_id and node.subnet_id in subnet_meta:
+            payload.subnet_cidr, payload.vlan_id = subnet_meta[node.subnet_id]
         out.append(payload)
     return out
 
@@ -223,6 +316,16 @@ def connections_to_out(db: Session, connections: list[NetworkConnection]) -> lis
             bandwidth_mbps=c.bandwidth_mbps,
             latency_ms=c.latency_ms,
             active=c.active,
+            allowed_protocols=list(c.allowed_protocols or []),
+            allowed_ports=list(c.allowed_ports or []),
+            direction=c.direction,
+            purpose=c.purpose,
+            trust_level=c.trust_level,
+            policy_status=c.policy_status,
+            policy_rule_id=c.policy_rule_id,
+            violation_reason=c.violation_reason,
+            is_legacy=c.is_legacy,
+            enforcement_state=c.enforcement_state,
         )
         for c in connections
     ]
@@ -343,3 +446,157 @@ def incidents_to_out(db: Session, incidents: list[SecurityIncident]) -> list[Sec
         payload.anomaly_score = score
         out.append(payload)
     return out
+
+
+def list_zones_out(db: Session) -> list[NetworkZoneOut]:
+    zones = list(db.scalars(select(NetworkZone).order_by(NetworkZone.security_level.desc(), NetworkZone.id)).all())
+    if not zones:
+        return []
+    zone_ids = [z.id for z in zones]
+    node_counts = dict(
+        db.query(NetworkNode.zone_id, func.count(NetworkNode.id))
+        .where(NetworkNode.zone_id.in_(zone_ids))
+        .group_by(NetworkNode.zone_id)
+        .all()
+    )
+    subnet_counts = dict(
+        db.query(NetworkSubnet.zone_id, func.count(NetworkSubnet.id))
+        .where(NetworkSubnet.zone_id.in_(zone_ids))
+        .group_by(NetworkSubnet.zone_id)
+        .all()
+    )
+    out = []
+    for z in zones:
+        item = NetworkZoneOut.model_validate(z)
+        item.node_count = int(node_counts.get(z.id, 0))
+        item.subnet_count = int(subnet_counts.get(z.id, 0))
+        out.append(item)
+    return out
+
+
+def list_subnets_out(
+    db: Session, zone_code: str | None = None, page: int = 1, page_size: int = 50
+) -> tuple[list[NetworkSubnetOut], int]:
+    query = select(NetworkSubnet)
+    if zone_code:
+        zone = db.scalar(select(NetworkZone).where(NetworkZone.code == zone_code))
+        if not zone:
+            return [], 0
+        query = query.where(NetworkSubnet.zone_id == zone.id)
+    total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
+    rows = list(
+        db.scalars(query.order_by(NetworkSubnet.vlan_id, NetworkSubnet.id).offset((page - 1) * page_size).limit(page_size)).all()
+    )
+    if not rows:
+        return [], int(total)
+
+    sub_ids = [s.id for s in rows]
+    zone_ids = {s.zone_id for s in rows}
+    gw_ids = {s.gateway_node_id for s in rows if s.gateway_node_id}
+    zone_codes = dict(db.query(NetworkZone.id, NetworkZone.code).where(NetworkZone.id.in_(zone_ids)).all())
+    gw_codes = (
+        dict(db.query(NetworkNode.id, NetworkNode.code).where(NetworkNode.id.in_(gw_ids)).all()) if gw_ids else {}
+    )
+    node_counts = dict(
+        db.query(NetworkNode.subnet_id, func.count(NetworkNode.id))
+        .where(NetworkNode.subnet_id.in_(sub_ids))
+        .group_by(NetworkNode.subnet_id)
+        .all()
+    )
+    out = []
+    for s in rows:
+        item = NetworkSubnetOut.model_validate(s)
+        item.zone_code = zone_codes.get(s.zone_id, "")
+        item.gateway_node_code = gw_codes.get(s.gateway_node_id) if s.gateway_node_id else None
+        item.node_count = int(node_counts.get(s.id, 0))
+        out.append(item)
+    return out, int(total)
+
+
+def list_departments_out(db: Session) -> list[DepartmentOut]:
+    depts = list(db.scalars(select(Department).order_by(Department.criticality_tier.desc(), Department.id)).all())
+    if not depts:
+        return []
+    dept_ids = [d.id for d in depts]
+    asset_counts = dict(
+        db.query(NetworkNode.department_id, func.count(NetworkNode.id))
+        .where(NetworkNode.department_id.in_(dept_ids))
+        .group_by(NetworkNode.department_id)
+        .all()
+    )
+    out = []
+    for d in depts:
+        item = DepartmentOut.model_validate(d)
+        item.asset_count = int(asset_counts.get(d.id, 0))
+        out.append(item)
+    return out
+
+
+def get_topology_metadata_out(db: Session) -> TopologyMetadataOut:
+    snap = db.scalar(select(TopologySnapshot).order_by(TopologySnapshot.id.desc()))
+    if snap:
+        return TopologyMetadataOut.model_validate(snap)
+    return TopologyMetadataOut(
+        version="0.0.0",
+        seed=0,
+        node_count=db.scalar(select(func.count(NetworkNode.id))) or 0,
+        connection_count=db.scalar(select(func.count(NetworkConnection.id))) or 0,
+        parameters={},
+        created_at=None,
+    )
+
+
+def list_policies_out(
+    db: Session,
+    action: str | None = None,
+    enabled: bool | None = None,
+    page: int = 1,
+    page_size: int = 50,
+) -> tuple[list[SegmentationPolicyOut], int]:
+    query = select(SegmentationPolicy)
+    if action:
+        query = query.where(SegmentationPolicy.action == action)
+    if enabled is not None:
+        query = query.where(SegmentationPolicy.enabled == enabled)
+    total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
+    rows = list(
+        db.scalars(
+            query.order_by(SegmentationPolicy.priority.asc(), SegmentationPolicy.id.asc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        ).all()
+    )
+    if not rows:
+        return [], int(total)
+    zone_ids = {r.source_zone_id for r in rows} | {r.target_zone_id for r in rows}
+    zone_codes = dict(db.query(NetworkZone.id, NetworkZone.code).where(NetworkZone.id.in_(zone_ids)).all())
+    out = []
+    for r in rows:
+        item = SegmentationPolicyOut.model_validate(r)
+        item.source_zone_code = zone_codes.get(r.source_zone_id, "")
+        item.target_zone_code = zone_codes.get(r.target_zone_id, "")
+        out.append(item)
+    return out, int(total)
+
+
+def list_segmentation_violations_out(
+    db: Session,
+    policy_status: str | None = None,
+    is_legacy: bool | None = None,
+    page: int = 1,
+    page_size: int = 50,
+) -> tuple[list[NetworkConnectionOut], int]:
+    query = select(NetworkConnection)
+    if policy_status:
+        query = query.where(NetworkConnection.policy_status == policy_status)
+    else:
+        query = query.where(NetworkConnection.policy_status.in_(("prohibited", "restricted", "unclassified")))
+    if is_legacy is not None:
+        query = query.where(NetworkConnection.is_legacy == is_legacy)
+    total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
+    rows = list(
+        db.scalars(
+            query.order_by(NetworkConnection.id.asc()).offset((page - 1) * page_size).limit(page_size)
+        ).all()
+    )
+    return connections_to_out(db, rows), int(total)
