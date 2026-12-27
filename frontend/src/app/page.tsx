@@ -1,15 +1,17 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
 import {
   Activity,
   ArrowUpRight,
   BrainCircuit,
-  Cpu,
+  KeyRound,
   Network,
   PlayCircle,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Zap,
 } from "lucide-react";
 import {
@@ -26,10 +28,11 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { analystTokenHeader } from "@/services/api";
 import { useApi } from "@/hooks/useApi";
 import { useSentinel } from "@/contexts/SentinelContext";
 import { Badge, EmptyState, ErrorState, KpiCard, LoadingState, Panel, formatNumber, formatTime } from "@/components/ui";
-import type { DashboardOverview } from "@/types/sentinel";
+import type { DashboardOverview, Paginated, Phase5EffectivenessMetrics, Phase5MLStatus, ThreatIndicator } from "@/types/sentinel";
 
 const SEVERITY_COLORS: Record<string, string> = {
   LOW: "#34d399",
@@ -49,8 +52,27 @@ const chartTooltip = {
 };
 
 export default function CommandCenterPage() {
-  const { refreshToken, simulation, connectionState } = useSentinel();
+  const { refreshToken, connectionState, analystToken, setAuthModalOpen } = useSentinel();
+  const authHeaders = useMemo(() => analystTokenHeader(analystToken), [analystToken]);
   const { data, loading, error, refetch } = useApi<DashboardOverview>("dashboard/overview", undefined, refreshToken);
+  const { data: p5Eff } = useApi<Phase5EffectivenessMetrics>(
+    analystToken ? "threat-intel/effectiveness" : null,
+    undefined,
+    refreshToken,
+    authHeaders,
+  );
+  const { data: p5Iocs } = useApi<Paginated<ThreatIndicator>>(
+    analystToken ? "threat-intel/indicators" : null,
+    { page_size: 1 },
+    refreshToken,
+    authHeaders,
+  );
+  const { data: mlStatus } = useApi<Phase5MLStatus>(
+    analystToken ? "threat-intel/ml/status" : null,
+    undefined,
+    refreshToken,
+    authHeaders,
+  );
 
   if (loading && !data) return <LoadingState label="Synchronizing Command Center telemetry..." />;
   if (error && !data) return <ErrorState message={error} onRetry={refetch} />;
@@ -279,35 +301,82 @@ export default function CommandCenterPage() {
           <div className="flex items-center gap-3">
             <Network className="h-5 w-5 text-cyan-glow" />
             <div>
-              <p className="text-sm font-medium text-ice">Inspect 128-Node Topology</p>
-              <p className="text-[11px] text-muted">Interactive Cytoscape graph & node intelligence</p>
+              <p className="text-sm font-medium text-ice">Inspect Digital Twin</p>
+              <p className="text-[11px] text-muted">Cytoscape topology, segmentation & reachability</p>
             </div>
           </div>
           <ArrowUpRight className="h-4 w-4 text-muted" />
         </Link>
-        <Link href="/simulation" className="panel flex items-center justify-between p-4 transition hover:border-cyan-glow/40">
+        <Link href="/threat-intel" className="panel flex items-center justify-between p-4 transition hover:border-cyan-glow/40">
           <div className="flex items-center gap-3">
-            <Cpu className="h-5 w-5 text-violet-glow" />
+            <ShieldAlert className="h-5 w-5 text-amber-glow" />
             <div>
-              <p className="text-sm font-medium text-ice">Run Attack Scenario</p>
+              <p className="text-sm font-medium text-ice">Threat Intelligence Centre</p>
               <p className="text-[11px] text-muted">
-                {simulation ? `Active: ${simulation.scenario}` : "Start controlled synthetic telemetry"}
+                {p5Iocs ? `${p5Iocs.pagination.total} normalized IOCs` : "IOCs, simulated enrichment & correlation"}
               </p>
             </div>
           </div>
           <ArrowUpRight className="h-4 w-4 text-muted" />
         </Link>
-        <Link href="/analytics" className="panel flex items-center justify-between p-4 transition hover:border-cyan-glow/40">
+        <Link href="/ml-explainability" className="panel flex items-center justify-between p-4 transition hover:border-cyan-glow/40">
           <div className="flex items-center gap-3">
-            <Activity className="h-5 w-5 text-emerald-glow" />
+            <Sparkles className="h-5 w-5 text-violet-glow" />
             <div>
-              <p className="text-sm font-medium text-ice">Threat Analytics</p>
-              <p className="text-[11px] text-muted">Trends, risk leaders and response performance</p>
+              <p className="text-sm font-medium text-ice">ML Explainability Centre</p>
+              <p className="text-[11px] text-muted">
+                {mlStatus ? `${mlStatus.active_model} (${mlStatus.is_fallback ? "fallback" : "active"})` : "Calibration, risk bands & attribution"}
+              </p>
             </div>
           </div>
           <ArrowUpRight className="h-4 w-4 text-muted" />
         </Link>
       </div>
+
+      <Panel
+        title="Phase 5 Threat Operations Posture"
+        subtitle={analystToken ? "Live metrics from /api/v1/threat-intel/effectiveness" : "Authenticate with X-Analyst-Token to load protected Phase 5 metrics"}
+        action={
+          !analystToken ? (
+            <button type="button" onClick={() => setAuthModalOpen(true)} className="btn-primary px-3 py-1.5 text-xs">
+              <KeyRound className="h-3.5 w-3.5" /> Configure Analyst Token
+            </button>
+          ) : (
+            <Link href="/response" className="btn-ghost px-3 py-1.5 text-xs">
+              Defensive Response <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          )
+        }
+      >
+        {!analystToken || !p5Eff ? (
+          <p className="text-xs text-muted">
+            Phase 5 Threat Intelligence, Incident Management, ML Explainability, and Simulated Defensive Response endpoints are protected by fail-closed analyst authentication.
+          </p>
+        ) : (
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-5 font-mono text-xs">
+            <div>
+              <span className="text-[10px] text-muted">P5 INCIDENTS</span>
+              <p className="mt-1 text-lg font-semibold text-ice">{p5Eff.total_incidents}</p>
+            </div>
+            <div>
+              <span className="text-[10px] text-muted">PENDING APPROVALS</span>
+              <p className="mt-1 text-lg font-semibold text-amber-glow">{p5Eff.executions_by_status.PENDING_APPROVAL ?? 0}</p>
+            </div>
+            <div>
+              <span className="text-[10px] text-muted">SIMULATED EXECUTED</span>
+              <p className="mt-1 text-lg font-semibold text-emerald-glow">{p5Eff.executions_by_status.SIMULATED_EXECUTED ?? 0}</p>
+            </div>
+            <div>
+              <span className="text-[10px] text-muted">PIPELINE RUNS</span>
+              <p className="mt-1 text-lg font-semibold text-cyan-glow">{p5Eff.pipeline_run_count ?? 0}</p>
+            </div>
+            <div>
+              <span className="text-[10px] text-muted">AUDIT EVENTS</span>
+              <p className="mt-1 text-lg font-semibold text-violet-glow">{p5Eff.audit_event_count}</p>
+            </div>
+          </div>
+        )}
+      </Panel>
     </div>
   );
 }

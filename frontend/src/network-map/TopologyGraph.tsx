@@ -1,8 +1,15 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useImperativeHandle, useRef, forwardRef } from "react";
 import type cytoscape from "cytoscape";
 import type { NetworkConnection, NetworkNode } from "@/types/sentinel";
+
+export interface TopologyGraphHandle {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  fit: () => void;
+  reset: () => void;
+}
 
 interface Props {
   nodes: NetworkNode[];
@@ -29,7 +36,6 @@ function computeHierarchyPositions(nodes: NetworkNode[]): Record<number, { x: nu
   const positions: Record<number, { x: number; y: number }> = {};
   const tierY = [80, 230, 380, 530, 690, 850];
   for (const [tier, list] of byTier.entries()) {
-    // Endpoints (tier 4) are spread over two rows for readability.
     const rows = tier === 4 ? 2 : 1;
     const perRow = Math.ceil(list.length / rows);
     list.forEach((node, idx) => {
@@ -44,43 +50,85 @@ function computeHierarchyPositions(nodes: NetworkNode[]): Record<number, { x: nu
   return positions;
 }
 
-export function TopologyGraph({ nodes, connections, selectedId, onSelect, layout }: Props) {
+function buildNodeData(node: NetworkNode) {
+  return {
+    id: String(node.id),
+    code: node.code,
+    name: node.name,
+    node_type: node.node_type,
+    status: node.status,
+    risk_score: node.risk_score,
+    label: node.code.replace("NS-", ""),
+    color: STATUS_COLORS[node.status] ?? "#7d90a9",
+  };
+}
+
+function buildEdgeData(conn: NetworkConnection) {
+  return {
+    id: `e${conn.id}`,
+    source: String(conn.source_id),
+    target: String(conn.target_id),
+    active: conn.active,
+    link_type: conn.link_type,
+  };
+}
+
+export const TopologyGraph = forwardRef<TopologyGraphHandle, Props>(function TopologyGraph(
+  { nodes, connections, selectedId, onSelect, layout },
+  ref,
+) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cyRef = useRef<cytoscape.Core | null>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const nodesRef = useRef(nodes);
+  nodesRef.current = nodes;
+  const connectionsRef = useRef(connections);
+  connectionsRef.current = connections;
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
 
+  useImperativeHandle(ref, () => ({
+    zoomIn: () => {
+      const cy = cyRef.current;
+      if (!cy) return;
+      cy.zoom({ level: cy.zoom() * 1.25, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
+    },
+    zoomOut: () => {
+      const cy = cyRef.current;
+      if (!cy) return;
+      cy.zoom({ level: cy.zoom() * 0.8, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
+    },
+    fit: () => {
+      cyRef.current?.fit(undefined, 32);
+    },
+    reset: () => {
+      const cy = cyRef.current;
+      if (!cy) return;
+      cy.elements().unselect();
+      cy.fit(undefined, 28);
+    },
+  }));
+
+  // Initialize Cytoscape once per layout mode, then update elements incrementally via cy.batch().
   useEffect(() => {
     let disposed = false;
     let instance: cytoscape.Core | null = null;
 
     void import("cytoscape").then(({ default: cytoscape }) => {
       if (disposed || !containerRef.current) return;
-      const positions = computeHierarchyPositions(nodes);
+      const curNodes = nodesRef.current;
+      const curConns = connectionsRef.current;
+      const positions = computeHierarchyPositions(curNodes);
       instance = cytoscape({
         container: containerRef.current,
         elements: [
-          ...nodes.map((node) => ({
-            data: {
-              id: String(node.id),
-              code: node.code,
-              name: node.name,
-              node_type: node.node_type,
-              status: node.status,
-              risk_score: node.risk_score,
-              label: node.code.replace("NS-", ""),
-              color: STATUS_COLORS[node.status] ?? "#7d90a9",
-            },
+          ...curNodes.map((node) => ({
+            data: buildNodeData(node),
             position: positions[node.id] ?? { x: 0, y: 0 },
           })),
-          ...connections.map((conn) => ({
-            data: {
-              id: `e${conn.id}`,
-              source: String(conn.source_id),
-              target: String(conn.target_id),
-              active: conn.active,
-              link_type: conn.link_type,
-            },
+          ...curConns.map((conn) => ({
+            data: buildEdgeData(conn),
           })),
         ],
         style: [
@@ -91,10 +139,10 @@ export function TopologyGraph({ nodes, connections, selectedId, onSelect, layout
               "background-opacity": 0.85,
               "border-color": "#0a101b",
               "border-width": 1.5,
-              "label": "data(label)",
+              label: "data(label)",
               "font-family": "monospace",
               "font-size": 7,
-              "color": "#c7d7ef",
+              color: "#c7d7ef",
               "text-valign": "bottom",
               "text-margin-y": 3,
               "text-outline-color": "#05080f",
@@ -110,73 +158,131 @@ export function TopologyGraph({ nodes, connections, selectedId, onSelect, layout
               "border-width": 3,
               "background-opacity": 1,
               "font-size": 9,
-              "color": "#e6f0ff",
+              color: "#e6f0ff",
               "z-index": 20,
             },
           },
           {
             selector: "edge",
             style: {
-              "width": 0.7,
-              "line-color": "#1d2c44",
-              "target-arrow-color": "#1d2c44",
-              "target-arrow-shape": "triangle",
-              "arrow-scale": 0.5,
-              "curve-style": "straight",
-              opacity: 0.55,
+              width: 0.7,
+              "line-color": (ele: cytoscape.EdgeSingular) => (ele.data("active") ? "#1d2c44" : "#fb7185"),
+              "line-style": (ele: cytoscape.EdgeSingular) => (ele.data("active") ? "solid" : "dashed"),
+              opacity: 0.6,
+              "curve-style": "bezier",
             },
           },
           {
-            selector: "edge[active = false]",
+            selector: "edge.highlighted",
             style: {
-              "line-color": "#fb7185",
-              "line-style": "dashed",
-              "line-dash-pattern": [3, 4],
-              opacity: 0.7,
+              width: 1.8,
+              "line-color": "#22d3ee",
+              opacity: 0.95,
+              "z-index": 15,
             },
           },
         ],
-        layout: {
-          name: layout === "force" ? "cose" : "preset",
-          animate: false,
-          fit: true,
-          padding: 36,
-          ...(layout === "force" ? { nodeRepulsion: 12000, idealEdgeLength: 60 } : {}),
-        } as cytoscape.LayoutOptions,
-        minZoom: 0.25,
-        maxZoom: 3,
-        wheelSensitivity: 0.25,
-        autoungrabify: false,
+        layout:
+          layout === "force"
+            ? {
+                name: "cose",
+                animate: false,
+                nodeRepulsion: () => 5200,
+                idealEdgeLength: () => 70,
+                padding: 30,
+              }
+            : { name: "preset", padding: 28 },
+        wheelSensitivity: 0.2,
       });
 
       instance.on("tap", "node", (evt) => {
         const id = Number(evt.target.id());
-        if (!Number.isNaN(id)) onSelectRef.current(id);
+        if (Number.isFinite(id)) onSelectRef.current(id);
       });
+
       cyRef.current = instance;
     });
 
     return () => {
       disposed = true;
-      instance?.destroy();
       cyRef.current = null;
+      if (instance) instance.destroy();
     };
-    // Recreate only when topology or layout mode changes.
+  }, [layout]);
+
+  // Incremental element synchronization preserving zoom/pan and selection.
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!cy) return;
+
+    const positions = computeHierarchyPositions(nodes);
+    const nextNodeIds = new Set(nodes.map((n) => String(n.id)));
+    const nextEdgeIds = new Set(connections.map((c) => `e${c.id}`));
+
+    cy.batch(() => {
+      cy.edges().forEach((edge) => {
+        if (!nextEdgeIds.has(edge.id())) edge.remove();
+      });
+      cy.nodes().forEach((node) => {
+        if (!nextNodeIds.has(node.id())) node.remove();
+      });
+
+      for (const node of nodes) {
+        const idStr = String(node.id);
+        const existing = cy.$id(idStr);
+        const data = buildNodeData(node);
+        if (existing.length > 0) {
+          existing.data(data);
+          if (layout === "hierarchy" && positions[node.id]) {
+            existing.position(positions[node.id]);
+          }
+        } else {
+          cy.add({
+            group: "nodes",
+            data,
+            position: positions[node.id] ?? { x: 0, y: 0 },
+          });
+        }
+      }
+
+      for (const conn of connections) {
+        const idStr = `e${conn.id}`;
+        const existing = cy.$id(idStr);
+        const data = buildEdgeData(conn);
+        if (existing.length > 0) {
+          existing.data(data);
+        } else if (nextNodeIds.has(String(conn.source_id)) && nextNodeIds.has(String(conn.target_id))) {
+          cy.add({ group: "edges", data });
+        }
+      }
+    });
+
+    if (selectedIdRef.current !== null) {
+      const target = cy.$id(String(selectedIdRef.current));
+      if (target.length > 0) {
+        target.select();
+        target.connectedEdges().addClass("highlighted");
+      }
+    }
   }, [nodes, connections, layout]);
 
   useEffect(() => {
     const cy = cyRef.current;
-    if (!cy || selectedId === null) return;
-    cy.nodes().unselect();
-    const node = cy.getElementById(String(selectedId));
-    if (node.nonempty()) node.select();
+    if (!cy) return;
+    cy.elements().unselect();
+    cy.edges().removeClass("highlighted");
+    if (selectedId !== null) {
+      const target = cy.$id(String(selectedId));
+      target.select();
+      target.connectedEdges().addClass("highlighted");
+    }
   }, [selectedId]);
 
   return (
     <div
       ref={containerRef}
-      className="h-[620px] w-full rounded-lg border border-border/60 bg-void/70"
-      aria-label="Interactive synthetic network topology graph"
+      className="h-[560px] w-full rounded-lg border border-border/70 bg-void/70"
+      aria-label="Enterprise Digital Twin network topology graph"
     />
   );
-}
+});
