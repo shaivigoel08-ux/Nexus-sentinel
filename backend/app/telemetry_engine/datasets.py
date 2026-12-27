@@ -403,10 +403,40 @@ def split_dataset(
     n_val = int(round(n * val_ratio))
 
     if strategy == "chronological":
-        # Keep campaigns intact even in chronological mode if a campaign spans a cut boundary
-        train = list(ordered[:n_train])
-        val = list(ordered[n_train : n_train + n_val])
-        test = list(ordered[n_train + n_val :])
+        # Map each campaign_uid to [first_idx, last_idx], then merge overlapping/nested spans
+        # into disjoint atomic blocks so no campaign can ever straddle a split boundary.
+        spans: dict[str, list[int]] = {}
+        for idx, rec in enumerate(ordered):
+            cuid = rec.ground_truth.campaign_uid
+            if cuid is not None:
+                if cuid not in spans:
+                    spans[cuid] = [idx, idx]
+                else:
+                    spans[cuid][1] = idx
+
+        merged: list[list[int]] = []
+        for s, e in sorted(spans.values(), key=lambda iv: (iv[0], iv[1])):
+            if not merged or s > merged[-1][1]:
+                merged.append([s, e])
+            else:
+                merged[-1][1] = max(merged[-1][1], e)
+
+        cut1 = n_train
+        for s, e in merged:
+            if s < cut1 <= e:
+                # Prefer moving cut1 earlier so future campaign events do not leak into train
+                cut1 = s if s > 0 else (e + 1)
+                break
+
+        cut2 = max(cut1, n_train + n_val)
+        for s, e in merged:
+            if s < cut2 <= e:
+                cut2 = s if s >= cut1 else (e + 1)
+                break
+
+        train = list(ordered[:cut1])
+        val = list(ordered[cut1:cut2])
+        test = list(ordered[cut2:])
         return DatasetSplits(train=train, validation=val, test=test, strategy=strategy)
 
     # campaign_grouped: group by campaign_uid (standalone events are singleton groups)

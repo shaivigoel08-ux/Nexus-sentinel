@@ -70,5 +70,6 @@ def check_db_connection() -> dict[str, Any]:
 def init_db() -> None:
     """Create tables for local development; production uses Alembic migrations."""
     import app.models.sentinel  # noqa: F401 - register models
+    import app.threat_intelligence.models  # noqa: F401 - register Phase 5 models
 
     Base.metadata.create_all(bind=engine)
