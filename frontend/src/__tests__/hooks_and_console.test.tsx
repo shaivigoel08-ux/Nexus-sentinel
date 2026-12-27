@@ -185,31 +185,46 @@ describe("IntelligenceConsole URL & manual selection", () => {
 
     const select = await screen.findByLabelText("Select Incident");
     await waitFor(() => expect((select as HTMLSelectElement).value).toBe("11"));
+    await act(async () => {
+      await Promise.resolve();
+    });
 
     // Manual selection B while URL remains ?incident=11
-    fireEvent.change(select, { target: { value: "22" } });
+    await act(async () => {
+      fireEvent.change(select, { target: { value: "22" } });
+      await Promise.resolve();
+    });
     expect((select as HTMLSelectElement).value).toBe("22");
 
     // URL changes to ?incident=33 while mounted -> C becomes selected
     mockSearchParamsValue = "incident=33";
-    rerender(
-      <SentinelProvider>
-        <IntelligenceConsole />
-      </SentinelProvider>,
-    );
+    await act(async () => {
+      rerender(
+        <SentinelProvider>
+          <IntelligenceConsole />
+        </SentinelProvider>,
+      );
+      await Promise.resolve();
+    });
     await waitFor(() => expect((select as HTMLSelectElement).value).toBe("33"));
 
     // URL query removed -> default open incident (44) is restored
     mockSearchParamsValue = "";
-    rerender(
-      <SentinelProvider>
-        <IntelligenceConsole />
-      </SentinelProvider>,
-    );
+    await act(async () => {
+      rerender(
+        <SentinelProvider>
+          <IntelligenceConsole />
+        </SentinelProvider>,
+      );
+      await Promise.resolve();
+    });
     await waitFor(() => expect((select as HTMLSelectElement).value).toBe("44"));
 
     // Subsequent manual selection works normally
-    fireEvent.change(select, { target: { value: "22" } });
+    await act(async () => {
+      fireEvent.change(select, { target: { value: "22" } });
+      await Promise.resolve();
+    });
     expect((select as HTMLSelectElement).value).toBe("22");
   });
 });
