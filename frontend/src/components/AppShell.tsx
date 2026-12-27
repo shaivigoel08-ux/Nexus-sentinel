@@ -1,15 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
   BarChart3,
+  Bell,
   BrainCircuit,
+  CheckCheck,
   ChevronRight,
-  Cpu,
+  ClipboardList,
   ExternalLink,
+  FileText,
   KeyRound,
   LayoutDashboard,
   Menu,
@@ -20,12 +23,13 @@ import {
   ShieldCheck,
   ShieldOff,
   Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useSentinel } from "@/contexts/SentinelContext";
 import { API_CONFIG_ERROR, API_DOCS_URL } from "@/services/api";
-import { Badge, Modal, ToastContainer } from "@/components/ui";
+import { Badge, Drawer, Modal, ToastContainer, formatTime } from "@/components/ui";
 
 const NAV = [
   { href: "/", label: "Command Center", icon: LayoutDashboard, code: "01" },
@@ -33,19 +37,21 @@ const NAV = [
   { href: "/threat-intel", label: "Threat Intel", icon: ShieldAlert, code: "03" },
   { href: "/incidents", label: "Incident Command", icon: Radio, code: "04" },
   { href: "/ml-explainability", label: "ML Explainability", icon: Sparkles, code: "05" },
-  { href: "/response", label: "Defensive Response", icon: ShieldOff, code: "06" },
+  { href: "/response", label: "SOAR / Response", icon: ShieldOff, code: "06" },
   { href: "/telemetry", label: "Telemetry Stream", icon: Activity, code: "07" },
   { href: "/detection", label: "Threat Detection", icon: ShieldCheck, code: "08" },
-  { href: "/simulation", label: "Simulation Control", icon: PlayCircle, code: "09" },
+  { href: "/simulation", label: "Simulation Studio", icon: PlayCircle, code: "09" },
   { href: "/analytics", label: "Threat Analytics", icon: BarChart3, code: "10" },
-  { href: "/intelligence", label: "AI Intelligence", icon: BrainCircuit, code: "11" },
+  { href: "/reports", label: "Executive Reports", icon: FileText, code: "11" },
+  { href: "/intelligence", label: "AI Intelligence", icon: BrainCircuit, code: "12" },
+  { href: "/audit", label: "Audit & Ledger", icon: ClipboardList, code: "13" },
 ];
 
 const WS_LABEL = {
-  connected: { text: "LIVE STREAM", cls: "text-emerald-glow border-emerald-glow/35 bg-emerald-glow/10" },
-  connecting: { text: "CONNECTING", cls: "text-amber-glow border-amber-glow/35 bg-amber-glow/10" },
-  reconnecting: { text: "RECONNECTING", cls: "text-amber-glow border-amber-glow/35 bg-amber-glow/10" },
-  disconnected: { text: "DISCONNECTED", cls: "text-rose-glow border-rose-glow/35 bg-rose-glow/10" },
+  connected: { text: "WS LIVE", cls: "text-emerald-glow border-emerald-glow/35 bg-emerald-glow/10" },
+  connecting: { text: "WS INIT", cls: "text-amber-glow border-amber-glow/35 bg-amber-glow/10" },
+  reconnecting: { text: "WS RETRY", cls: "text-amber-glow border-amber-glow/35 bg-amber-glow/10" },
+  disconnected: { text: "WS DOWN", cls: "text-rose-glow border-rose-glow/35 bg-rose-glow/10" },
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -54,24 +60,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     connectionState,
     reconnectAttempt,
     simulation,
-    liveEvents,
+    globalPosture,
     analystToken,
     setAnalystToken,
     analystActor,
     setAnalystActor,
+    authRequired,
     authModalOpen,
     setAuthModalOpen,
     toasts,
     dismissToast,
     pushToast,
     refresh,
+    notifications,
+    unreadCount,
+    markNotificationRead,
+    markAllNotificationsRead,
+    clearNotifications,
   } = useSentinel();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifFilter, setNotifFilter] = useState<"all" | "unread" | "high">("all");
+  const [utcNow, setUtcNow] = useState("");
   const [draftToken, setDraftToken] = useState(analystToken);
   const [draftActor, setDraftActor] = useState(analystActor);
   const ws = WS_LABEL[connectionState];
 
+  useEffect(() => {
+    const updateClock = () => {
+      const d = new Date();
+      setUtcNow(
+        `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}:${String(d.getUTCSeconds()).padStart(2, "0")}Z`,
+      );
+    };
+    updateClock();
+    const t = setInterval(updateClock, 1000);
+    return () => clearInterval(t);
+  }, []);
+
   const activeNav = NAV.find((n) => n.href === pathname);
+  const filteredNotifs = notifications.filter((n) => {
+    if (notifFilter === "unread") return !n.read;
+    if (notifFilter === "high") return n.severity === "CRITICAL" || n.severity === "HIGH";
+    return true;
+  });
 
   function saveAuthSession(e: React.FormEvent) {
     e.preventDefault();
@@ -88,30 +120,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-3 border-b border-border/70 px-5 py-4">
-        <div className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-glow/40 bg-cyan-glow/10 text-cyan-glow shadow-glow">
-          <ShieldCheck className="h-5 w-5" />
-          <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-emerald-glow" />
+      <div className="flex items-center gap-2.5 border-b border-border px-4 py-3.5">
+        <div className="flex h-8 w-8 items-center justify-center rounded border border-cyan-glow/40 bg-cyan-glow/10 text-cyan-glow">
+          <ShieldCheck className="h-4 w-4" />
         </div>
         <div>
-          <p className="text-sm font-bold tracking-[0.14em] text-ice">NEXUS</p>
-          <p className="font-mono text-[10px] tracking-[0.26em] text-cyan-glow/80">SENTINEL</p>
+          <p className="text-xs font-bold tracking-[0.18em] text-ice">NEXUS</p>
+          <p className="font-mono text-[9px] tracking-[0.24em] text-muted">SENTINEL SOC</p>
         </div>
       </div>
 
-      <div className="mx-4 mt-4 rounded-lg border border-cyan-glow/20 bg-cyan-glow/5 px-3 py-2">
-        <div className="flex items-center gap-2">
-          <Cpu className="h-3.5 w-3.5 text-cyan-glow" />
-          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-cyan-glow">
+      <div className="mx-3 mt-3 rounded border border-border bg-void/60 px-2.5 py-2">
+        <div className="flex items-center justify-between">
+          <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-cyan-glow">
             Synthetic Sandbox
           </span>
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-glow" />
         </div>
-        <p className="mt-1 text-[10px] leading-relaxed text-muted">
-          All telemetry, assets, and defensive actions are simulated.
+        <p className="mt-0.5 text-[10px] leading-snug text-muted">
+          Isolated telemetry, assets, and responses.
         </p>
       </div>
 
-      <nav className="mt-4 flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="Primary navigation">
+      <nav className="mt-3 flex-1 space-y-0.5 overflow-y-auto px-2" aria-label="Primary navigation">
         {NAV.map((item) => {
           const active = pathname === item.href;
           const Icon = item.icon;
@@ -120,15 +151,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               key={item.href}
               href={item.href}
               onClick={() => setMobileOpen(false)}
-              className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium transition-all ${
+              className={`group flex items-center gap-2.5 rounded px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
                 active
-                  ? "border border-cyan-glow/35 bg-cyan-glow/10 text-cyan-glow shadow-glow"
-                  : "border border-transparent text-muted hover:bg-elevated/50 hover:text-ice"
+                  ? "border border-cyan-glow/40 bg-cyan-glow/10 text-cyan-glow"
+                  : "border border-transparent text-muted hover:bg-elevated/60 hover:text-ice"
               }`}
             >
-              <Icon className={`h-4 w-4 ${active ? "text-cyan-glow" : "text-muted group-hover:text-ice"}`} />
-              <span className="flex-1">{item.label}</span>
-              <span className={`font-mono text-[9px] ${active ? "text-cyan-glow/70" : "text-muted/50"}`}>
+              <Icon className={`h-3.5 w-3.5 ${active ? "text-cyan-glow" : "text-muted group-hover:text-ice"}`} />
+              <span className="flex-1 truncate">{item.label}</span>
+              <span className={`font-mono text-[9px] tabular ${active ? "text-cyan-glow/80" : "text-muted/40"}`}>
                 {item.code}
               </span>
               {active && <ChevronRight className="h-3 w-3 text-cyan-glow" />}
@@ -137,19 +168,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
 
-      <div className="border-t border-border/70 px-5 py-3.5">
-        <div className="flex items-center justify-between text-[10px] text-muted">
-          <span className="font-mono tracking-wider">ML ADAPTER</span>
-          <span className="text-emerald-glow">PHASE 4 / 5</span>
+      <div className="border-t border-border px-4 py-3 font-mono text-[10px]">
+        <div className="flex items-center justify-between text-muted">
+          <span>ENGINE</span>
+          <span className="text-emerald-glow">TS v2.0</span>
         </div>
-        <p className="mt-1 font-mono text-[10px] text-muted/70">NodeTypeConditioned · Platt</p>
+        <p className="mt-0.5 text-[9px] text-muted/70">SharedEventBus · SQLite</p>
       </div>
     </div>
   );
 
   return (
     <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-border/70 bg-surface/95 backdrop-blur-lg lg:block">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 border-r border-border bg-surface lg:block">
         {sidebarContent}
       </aside>
 
@@ -157,14 +188,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-void/80" onClick={() => setMobileOpen(false)} />
           <motion.aside
-            initial={{ x: -260 }}
+            initial={{ x: -240 }}
             animate={{ x: 0 }}
-            className="relative h-full w-64 border-r border-border bg-surface"
+            transition={{ duration: 0.16 }}
+            className="relative h-full w-60 border-r border-border bg-surface"
           >
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="absolute right-3 top-4 rounded-md p-1 text-muted hover:text-ice"
+              className="absolute right-3 top-3.5 rounded p-1 text-muted hover:text-ice"
               aria-label="Close navigation"
             >
               <X className="h-4 w-4" />
@@ -174,26 +206,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <div className="lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-border/70 bg-void/85 px-4 backdrop-blur-md md:px-8">
-          <div className="flex items-center gap-3">
+      <div className="lg:pl-60">
+        <header className="sticky top-0 z-30 flex h-12 items-center justify-between gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur-sm md:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded-md border border-border p-1.5 text-muted hover:text-ice lg:hidden"
+              className="rounded border border-border p-1 text-muted hover:text-ice lg:hidden"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
-              <Link href="/" className="hover:text-cyan-glow">
-                NEXUS SENTINEL
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+              <Link href="/" className="hidden hover:text-cyan-glow sm:inline">
+                NEXUS
               </Link>
-              <span>/</span>
-              <span className="text-ice/90">{activeNav?.label ?? "Console"}</span>
+              <span className="hidden sm:inline">/</span>
+              <span className="truncate font-semibold text-ice">{activeNav?.label ?? "Console"}</span>
             </nav>
+
+            {globalPosture && (
+              <Link href="/" className="hidden items-center gap-1.5 border-l border-border pl-3 md:inline-flex" title="Overall live security posture">
+                <Badge value={globalPosture.security_posture} label={`POSTURE ${globalPosture.security_posture}`} />
+                <span className="font-mono text-[10px] tabular text-muted">
+                  EXP {globalPosture.threat_exposure_score.toFixed(0)}
+                </span>
+              </Link>
+            )}
           </div>
-          <div className="flex items-center gap-2.5">
+
+          <div className="flex items-center gap-2">
+            {utcNow && (
+              <span className="hidden font-mono text-[10px] tabular text-muted xl:inline" aria-label="UTC clock">
+                {utcNow}
+              </span>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -208,10 +255,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }`}
               title="Configure in-memory X-Analyst-Token"
             >
-              <KeyRound className="h-3 w-3" />
-              {analystToken ? `AUTH: ${analystActor}` : "AUTH: NOT SET"}
+              <KeyRound className="h-2.5 w-2.5" />
+              {analystToken
+                ? `AUTH: ${analystActor}`
+                : authRequired
+                  ? "AUTH: NOT SET"
+                  : "AUTH: LOCAL OPEN"}
             </button>
-            {simulation && <Badge value={simulation.status} label={`SIM ${simulation.status}`} />}
+
+            {simulation && (
+              <Link href="/simulation">
+                <Badge value={simulation.status} label={`SIM ${simulation.status}`} />
+              </Link>
+            )}
+
             <span className={`chip hidden sm:inline-flex ${ws.cls}`} title={API_CONFIG_ERROR ?? undefined}>
               <span
                 className={`h-1.5 w-1.5 rounded-full bg-current ${
@@ -221,33 +278,122 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {ws.text}
               {connectionState === "reconnecting" && reconnectAttempt > 0 ? ` #${reconnectAttempt}` : ""}
             </span>
-            <span className="hidden font-mono text-[10px] text-muted xl:inline">
-              {liveEvents.length} WS events
-            </span>
+
+            <button
+              type="button"
+              onClick={() => setNotifOpen(true)}
+              aria-label="Open event notifications"
+              className="relative inline-flex h-7 items-center gap-1 rounded border border-border bg-elevated/60 px-2 font-mono text-[10px] text-ice hover:border-slate-500"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              {unreadCount > 0 && (
+                <span className="inline-flex min-w-[16px] items-center justify-center rounded bg-rose-glow px-1 text-[9px] font-bold text-void tabular">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
             {API_DOCS_URL && (
               <a
                 href={API_DOCS_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="hidden items-center gap-1 text-[11px] text-muted hover:text-cyan-glow md:inline-flex"
+                className="hidden items-center gap-1 text-[10px] font-mono text-muted hover:text-cyan-glow md:inline-flex"
               >
-                API <ExternalLink className="h-3 w-3" />
+                API <ExternalLink className="h-2.5 w-2.5" />
               </a>
             )}
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1600px] px-4 py-7 md:px-8">{children}</main>
+        <main className="mx-auto max-w-[1680px] px-4 py-5 md:px-6">{children}</main>
 
-        <footer className="border-t border-border/50 px-8 py-4 text-center font-mono text-[10px] text-muted/60">
-          NEXUS SENTINEL · Defensive AI Simulation Console · All telemetry, assets and responses are synthetic
+        <footer className="border-t border-border/60 px-6 py-3 text-center font-mono text-[10px] text-muted/60">
+          NEXUS SENTINEL · Enterprise Cyber Defense Sandbox · All telemetry, assets and responses are synthetic
         </footer>
       </div>
+
+      {/* Persistent Event Notification Center Drawer */}
+      <Drawer
+        open={notifOpen}
+        title="Event Notification Center"
+        subtitle={`${unreadCount} unread · ${notifications.length} persisted locally`}
+        onClose={() => setNotifOpen(false)}
+      >
+        <div className="space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
+            <div className="flex gap-1">
+              {(["all", "unread", "high"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setNotifFilter(f)}
+                  className={`rounded border px-2 py-1 font-mono text-[10px] uppercase ${
+                    notifFilter === f
+                      ? "border-cyan-glow/50 bg-cyan-glow/15 text-cyan-glow"
+                      : "border-border bg-elevated/40 text-muted hover:text-ice"
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-1.5">
+              <button type="button" onClick={markAllNotificationsRead} className="btn-ghost px-2 py-1 text-[10px]">
+                <CheckCheck className="h-3 w-3" /> Read all
+              </button>
+              <button type="button" onClick={clearNotifications} className="btn-ghost px-2 py-1 text-[10px] text-rose-glow">
+                <Trash2 className="h-3 w-3" /> Clear
+              </button>
+            </div>
+          </div>
+
+          {filteredNotifs.length === 0 ? (
+            <p className="py-10 text-center font-mono text-[11px] text-muted">No persisted notifications in this filter.</p>
+          ) : (
+            <div className="space-y-2">
+              {filteredNotifs.map((n) => (
+                <div
+                  key={n.id}
+                  onClick={() => markNotificationRead(n.id)}
+                  className={`cursor-pointer rounded border p-2.5 transition ${
+                    n.read ? "border-border/60 bg-void/40 opacity-75" : "border-cyan-glow/35 bg-elevated/50"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      {!n.read && <span className="h-1.5 w-1.5 rounded-full bg-cyan-glow" />}
+                      <span className="font-semibold text-ice">{n.title}</span>
+                    </div>
+                    <Badge value={n.severity} />
+                  </div>
+                  <p className="mt-1 text-[11px] text-muted">{n.detail}</p>
+                  <div className="mt-1.5 flex items-center justify-between font-mono text-[9px] text-muted">
+                    <span>{formatTime(n.timestamp)}</span>
+                    {n.href && (
+                      <Link
+                        href={n.href}
+                        onClick={() => {
+                          markNotificationRead(n.id);
+                          setNotifOpen(false);
+                        }}
+                        className="text-cyan-glow hover:underline"
+                      >
+                        Inspect →
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Drawer>
 
       <Modal
         open={authModalOpen}
         title="Analyst Session Authentication"
-        subtitle="Provide your X-Analyst-Token for protected Phase 5 endpoints. Held in memory only."
+        subtitle="Provide your X-Analyst-Token for protected endpoints. Held in memory only."
         onClose={() => setAuthModalOpen(false)}
       >
         <form onSubmit={saveAuthSession} className="space-y-4">
@@ -291,7 +437,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               Clear Token
             </button>
             <button type="submit" className="btn-primary">
-              Apply Session Token
+              Save Session
             </button>
           </div>
         </form>

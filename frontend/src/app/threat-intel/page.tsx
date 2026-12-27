@@ -43,8 +43,9 @@ const IOC_TYPES: IOCType[] = ["ipv4", "ipv6", "domain", "url", "md5", "sha1", "s
 const IOC_STATUSES: IOCStatus[] = ["active", "inactive", "expired", "revoked"];
 
 export default function ThreatIntelPage() {
-  const { analystToken, setAuthModalOpen, refreshToken, refresh, pushToast } = useSentinel();
+  const { analystToken, authRequired, setAuthModalOpen, refreshToken, refresh, pushToast } = useSentinel();
   const authHeaders = useMemo(() => analystTokenHeader(analystToken), [analystToken]);
+  const canAccessProtected = Boolean(analystToken || !authRequired);
 
   const [tab, setTab] = useState("indicators");
   const [iocTypeFilter, setIocTypeFilter] = useState("");
@@ -80,14 +81,14 @@ export default function ThreatIntelPage() {
     errorStatus: iocsStatus,
     refetch: refetchIocs,
   } = useApi<Paginated<ThreatIndicator>>(
-    analystToken ? "threat-intel/indicators" : null,
+    canAccessProtected ? "threat-intel/indicators" : null,
     { ioc_type: iocTypeFilter || undefined, status: statusFilter || undefined, page, page_size: 25 },
     refreshToken,
     authHeaders,
   );
 
   const { data: sources } = useApi<{ items: ThreatSource[] }>(
-    analystToken ? "threat-intel/sources" : null,
+    canAccessProtected ? "threat-intel/sources" : null,
     undefined,
     refreshToken,
     authHeaders,
@@ -98,7 +99,7 @@ export default function ThreatIntelPage() {
     loading: corrLoading,
     refetch: refetchCorrs,
   } = useApi<Paginated<ThreatCorrelation>>(
-    analystToken ? "threat-intel/correlations" : null,
+    canAccessProtected ? "threat-intel/correlations" : null,
     { match_type: matchTypeFilter || undefined, page: corrPage, page_size: 25 },
     refreshToken,
     authHeaders,
@@ -109,7 +110,7 @@ export default function ThreatIntelPage() {
     loading: enrichLoading,
     refetch: refetchEnrichments,
   } = useApi<{ items: IOCEnrichment[] }>(
-    analystToken && selectedIoc ? `threat-intel/indicators/${selectedIoc.indicator_uid}/enrichments` : null,
+    canAccessProtected && selectedIoc ? `threat-intel/indicators/${selectedIoc.indicator_uid}/enrichments` : null,
     undefined,
     refreshToken,
     authHeaders,
@@ -251,7 +252,7 @@ export default function ThreatIntelPage() {
     }
   }
 
-  if (!analystToken || iocsStatus === 401 || iocsStatus === 403 || iocsStatus === 503) {
+  if (!canAccessProtected || iocsStatus === 401 || iocsStatus === 403 || iocsStatus === 503) {
     return (
       <div>
         <PageHeader

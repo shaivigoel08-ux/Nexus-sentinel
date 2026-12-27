@@ -1,0 +1,91 @@
+import type { NodeType, TelemetryFeatures } from "../types.js";
+export interface Phase5MLResult {
+    model_name: string;
+    model_version: string;
+    detector_model_version: string;
+    adapter_bundle_version: string;
+    training_dataset_id: string;
+    training_seed: number;
+    is_fallback: boolean;
+    fallback_reason: string | null;
+    conditioning_fallback_used: boolean;
+    conditioning_fallback_reason: string | null;
+    requested_node_type: string | null;
+    requested_temporal_regime: string | null;
+    selected_profile_scope: string;
+    selected_profile_key: string;
+    anomaly_score: number;
+    threshold: number;
+    is_anomaly: boolean;
+    confidence: number;
+    calibrated_probability: number;
+    calibration_method: string;
+    calibration_split: string;
+    probability_epistemic_note: string;
+    risk_band: "NORMAL" | "LOW_WATCH" | "ELEVATED" | "HIGH" | "CRITICAL";
+    risk_band_reference_population: string;
+    risk_band_sample_count: number;
+    risk_band_details: Record<string, unknown>;
+    node_type_used: string;
+    temporal_regime: string | null;
+    conditioning_context: Record<string, unknown>;
+    missing_features: string[];
+    feature_validation_fallback: boolean;
+    explanation: {
+        model_name: string;
+        model_version: string;
+        baseline_profile: string;
+        explanation_method: string;
+        signed_contributions: Record<string, number>;
+        marginal_z_scores: Record<string, number>;
+        conditional_residuals: Record<string, number>;
+        direct_anomaly_drivers: string[];
+        correlated_comovers: string[];
+        top_features: Array<{
+            feature: string;
+            label: string;
+            value: number;
+            marginal_z: number;
+            signed_contribution: number;
+            conditional_residual: number;
+            role: string;
+        }>;
+        non_causality_disclaimer: string;
+        limitations: string[];
+    };
+}
+export declare class Phase5MLAdapter {
+    readonly modelName = "NodeTypeConditioned-Mahalanobis";
+    readonly modelVersion = "2.0.0-ts";
+    readonly threshold = 0.55;
+    readonly seed = 4600;
+    private profiles;
+    private normalCalScores;
+    private plattA;
+    private plattB;
+    constructor();
+    private computeNormalizedDistance;
+    evaluateObservable(rawInput: Partial<Record<keyof TelemetryFeatures, unknown>> | undefined, opts?: {
+        nodeType?: string | null;
+        temporalRegime?: string | null;
+    }): Phase5MLResult;
+    status(): {
+        active_model: string;
+        model_version: string;
+        detector_model_version: string;
+        adapter_bundle_version: string;
+        training_dataset_id: string;
+        training_seed: number;
+        is_fallback: boolean;
+        fallback_reason: null;
+        calibration_method: string;
+        calibration_split: string;
+        risk_band_mapper: string;
+        risk_band_reference_population: string;
+        risk_band_sample_count: number;
+        explainer: string;
+        supported_node_types: NodeType[];
+        seed: number;
+    };
+}
+export declare function getPhase5MLAdapter(): Phase5MLAdapter;

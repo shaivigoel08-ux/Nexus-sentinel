@@ -17,6 +17,7 @@ interface Props {
   selectedId: number | null;
   onSelect: (nodeId: number) => void;
   layout: "hierarchy" | "force";
+  heightClassName?: string;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -74,7 +75,7 @@ function buildEdgeData(conn: NetworkConnection) {
 }
 
 export const TopologyGraph = forwardRef<TopologyGraphHandle, Props>(function TopologyGraph(
-  { nodes, connections, selectedId, onSelect, layout },
+  { nodes, connections, selectedId, onSelect, layout, heightClassName = "h-[560px]" },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -281,7 +282,7 @@ export const TopologyGraph = forwardRef<TopologyGraphHandle, Props>(function Top
   return (
     <div
       ref={containerRef}
-      className="h-[560px] w-full rounded-lg border border-border/70 bg-void/70"
+      className={`${heightClassName} w-full rounded-lg border border-border/70 bg-void/70`}
       aria-label="Enterprise Digital Twin network topology graph"
     />
   );

@@ -161,6 +161,23 @@ export async function apiPatch<T>(
   return (await response.json()) as T;
 }
 
+export async function apiDelete<T>(
+  path: string,
+  headers: Record<string, string> = {},
+): Promise<T> {
+  const response = await safeFetch(buildUrl(path), {
+    method: "DELETE",
+    headers: {
+      Accept: "application/json",
+      ...headers,
+    },
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+  return (await response.json()) as T;
+}
+
 export function analystTokenHeader(token: string): Record<string, string> {
   const trimmed = token.trim();
   return trimmed ? { "X-Analyst-Token": trimmed } : {};

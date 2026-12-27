@@ -1,0 +1,326 @@
+import type { SqliteDb } from "../db/sqlite.js";
+export declare function computeNetworkHealth(db: SqliteDb): number;
+export declare function computeMttdMttr(db: SqliteDb, cutoffIso: string | null): {
+    mttd_seconds: number | null;
+    mttd_samples: number;
+    mttr_seconds: number | null;
+    mttr_samples: number;
+};
+export declare function buildDashboardOverview(db: SqliteDb, simStatus: {
+    status: string;
+    scenario: string;
+    session_uid?: string;
+    tick_count?: number;
+    speed_multiplier?: number;
+    events_processed?: number;
+    detections_created?: number;
+    incidents_created?: number;
+    active_stage?: string | null;
+    effective_tick_seconds?: number;
+}, opts?: {
+    hours?: number;
+}): {
+    time_range_hours: number;
+    security_posture: "CRITICAL" | "ELEVATED" | "OPTIMAL" | "GUARDED";
+    threat_exposure_score: number;
+    exposure_breakdown: {
+        attack_surface: number;
+        compromised_assets: number;
+        active_incidents: number;
+        policy_violations: number;
+        open_alerts: number;
+    };
+    total_nodes: number;
+    healthy_nodes: number;
+    compromised_nodes: number;
+    suspicious_nodes: number;
+    suspicious_only_nodes: number;
+    isolated_nodes: number;
+    isolated_only_nodes: number;
+    quarantined_nodes: number;
+    recovering_nodes: number;
+    active_incidents: number;
+    open_incidents: number;
+    critical_incidents: number;
+    high_incidents: number;
+    total_detections: number;
+    total_detections_all_time: number;
+    anomalous_detections: number;
+    suppressed_duplicates: number;
+    open_alerts: number;
+    mean_detection_confidence: number;
+    mean_detection_risk: number;
+    total_telemetry_events: number;
+    total_telemetry_all_time: number;
+    network_health_score: number;
+    avg_risk_score: number;
+    active_connections: number;
+    blocked_connections: number;
+    policy_violations: number;
+    mttd_seconds: number | null;
+    mttd_samples: number;
+    mttr_seconds: number | null;
+    mttr_samples: number;
+    rules_total: number;
+    rules_enabled: number;
+    detections_by_rule_type: Record<string, number>;
+    category_distribution: {
+        category: string;
+        count: number;
+    }[];
+    response_automation: {
+        playbooks_total: number;
+        playbooks_enabled: number;
+        playbook_runs_total: number;
+        playbooks_awaiting_approval: number;
+        pending_approvals: number;
+        simulated_executed: number;
+        failed_actions: number;
+        rejected_actions: number;
+        rolled_back_actions: number;
+        active_controls: number;
+    };
+    simulation_status: string;
+    simulation_scenario: string;
+    simulation: {
+        session_uid: string | null;
+        status: string;
+        scenario: string;
+        tick_count: number;
+        speed_multiplier: number;
+        events_processed: number;
+        detections_created: number;
+        incidents_created: number;
+        active_stage: string | null;
+        effective_tick_seconds: number;
+    };
+    model_version: string;
+    severity_distribution: Record<string, number>;
+    zone_exposure: {
+        zone: string;
+        total_assets: number;
+        healthy: number;
+        compromised: number;
+        suspicious: number;
+        isolated: number;
+        avg_risk: number;
+        max_risk: number;
+        open_incidents: number;
+    }[];
+    top_risk_nodes: {
+        id: number;
+        code: string;
+        name: string;
+        zone: string;
+        node_type: string;
+        status: string;
+        risk_score: number;
+        criticality: number;
+        exposure: number;
+        monitoring_level: string;
+        open_incidents: number;
+        detections: number;
+    }[];
+    recent_events: Record<string, unknown>[];
+    recent_security_events: {
+        event_uid: string;
+        event_type: string;
+        channel: string;
+        source_module: string;
+        entity_type: string;
+        entity_id: string;
+        severity: string;
+        node_code: string | null;
+        summary: string;
+        timestamp: string;
+    }[];
+    recent_incidents: {
+        id: number;
+        incident_uid: string;
+        title: string;
+        node_id: number;
+        node_code: string;
+        node_name: string;
+        node_status: string;
+        detection_id: number;
+        simulation_session_id: number | null;
+        severity: string;
+        status: string;
+        risk_score: number;
+        analyst_decision: string | null;
+        timeline: Record<string, unknown>[];
+        created_at: string;
+        updated_at: string;
+        closed_at: string | null;
+        threat_category: string | null;
+        anomaly_score: number | null;
+        p5_incident_uid: string | null;
+        campaign_uid: string | null;
+        source_type: string;
+    }[];
+    threat_activity: {
+        hour: string;
+        events: number;
+        detections: number;
+        critical_detections: number;
+        suppressed: number;
+    }[];
+    executive_briefing: {
+        headline: string;
+        posture: "CRITICAL" | "ELEVATED" | "OPTIMAL" | "GUARDED";
+        source: string;
+        generated_at: string;
+        findings: string[];
+        recommended_actions: {
+            label: string;
+            href: string;
+            priority: "P1" | "P2" | "P3";
+        }[];
+        synthetic_notice: string;
+    };
+    generated_at: string;
+};
+export declare function buildAnalyticsOverview(db: SqliteDb, filters?: {
+    hours?: number;
+    severity?: string;
+    category?: string;
+}): {
+    time_range_hours: number;
+    total_nodes: number;
+    total_telemetry_events: number;
+    total_detections: number;
+    total_incidents: number;
+    resolved_incidents: number;
+    resolution_rate: number;
+    network_health_score: number;
+    mean_detection_confidence: number;
+    severity_distribution: {
+        severity: string;
+        count: number;
+    }[];
+    incident_severity_analysis: {
+        severity: string;
+        total: number;
+        open: number;
+        resolved: number;
+        avg_risk_score: number;
+    }[];
+    detection_performance: {
+        total_detections: number;
+        true_positives: number;
+        false_positives: number;
+        precision_pct: number | null;
+        detection_rate_pct: number | null;
+        suppressed_duplicates: number;
+        suppression_ratio_pct: number;
+        mean_confidence: number;
+        by_engine: Record<string, number>;
+        by_rule: {
+            rule_uid: string;
+            name: string;
+            rule_type: string;
+            hits: number;
+            suppressed: number;
+            fp_count: number;
+        }[];
+    };
+    false_positive_analysis: {
+        total_alerts: number;
+        dismissed_or_rejected_alerts: number;
+        normal_baseline_flagged: number;
+        false_positive_rate_pct: number;
+        by_category: {
+            category: string;
+            total: number;
+            false_positives: number;
+            fp_rate_pct: number;
+        }[];
+        by_rule: {
+            rule_uid: string;
+            name: string;
+            total: number;
+            false_positives: number;
+            fp_rate_pct: number;
+        }[];
+        note: string;
+    };
+    threat_trends: {
+        hour: string;
+        events: number;
+        detections: number;
+        critical_detections: number;
+        suppressed: number;
+    }[];
+    top_risk_nodes: {
+        detections: number;
+        open_incidents: number;
+        node_id: number;
+        code: string;
+        name: string;
+        zone: string;
+        node_type: string;
+        status: string;
+        criticality: number;
+        exposure: number;
+        risk_score: number;
+    }[];
+    category_distribution: {
+        category: string;
+        count: number;
+    }[];
+    network_health_history: {
+        hour: string;
+        health_score: number;
+        exposure_score: number;
+        events: number;
+        detections: number;
+        critical_detections: number;
+    }[];
+    response_performance: {
+        approvals: number;
+        rejections: number;
+        recoveries: number;
+        failed_actions: number;
+        rolled_back_actions: number;
+        playbook_runs: number;
+        containment_success_rate_pct: number | null;
+        mttd_seconds: number | null;
+        mttd_samples: number;
+        mttr_seconds: number | null;
+        mttr_samples: number;
+        mean_response_minutes: number;
+        samples: number;
+        audit_events: number;
+    };
+    simulation_runs: {
+        id: number;
+        session_uid: string;
+        scenario: string;
+        status: string;
+        seed: number;
+        ticks: number;
+        events_processed: number;
+        detections_created: number;
+        incidents_created: number;
+        defense_score: number | null;
+        outcome: string | null;
+    }[];
+    data_provenance: string;
+    generated_at: string;
+};
+export declare function computeEffectivenessMetrics(db: SqliteDb): {
+    total_incidents: number;
+    incidents_by_status: Record<string, number>;
+    total_response_executions: number;
+    executions_by_status: Record<string, number>;
+    simulated_execution_rate: number | null;
+    before_after_states_captured: number;
+    mean_detection_to_incident_seconds: number | null;
+    mean_incident_to_approval_seconds: number | null;
+    mean_approval_to_execution_seconds: number | null;
+    audit_event_count: number;
+    correlations_by_match_type: Record<string, number>;
+    pipeline_run_count: number;
+    incident_creation_rate: number | null;
+    simulated_only: boolean;
+};

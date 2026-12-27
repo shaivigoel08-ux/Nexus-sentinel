@@ -1,0 +1,70 @@
+import type { SqliteDb } from "../db/sqlite.js";
+import type { SharedEventBus } from "../events/bus.js";
+import { type IOCType, type Severity } from "../types.js";
+export declare function normalizeIOCValue(iocType: IOCType, rawValue: string): string;
+export declare function ensureDefaultSource(db: SqliteDb, sourceName?: string): number;
+export declare function formatIndicatorRow(row: Record<string, unknown>): {
+    id: number;
+    indicator_uid: string;
+    source_id: number;
+    ioc_type: string;
+    raw_value: string;
+    normalized_value: string;
+    status: string;
+    confidence: number;
+    severity: string;
+    tags_json: string[];
+    provenance_json: Record<string, unknown>[];
+    first_seen: string;
+    last_seen: string;
+    expires_at: string | null;
+};
+export declare function ingestIOC(db: SqliteDb, payload: {
+    ioc_type: IOCType;
+    value: string;
+    source_name?: string;
+    severity?: Severity;
+    confidence?: number;
+    tags?: string[];
+}, actor: string, eventBus?: SharedEventBus): {
+    created: boolean;
+    indicator: {
+        id: number;
+        indicator_uid: string;
+        source_id: number;
+        ioc_type: string;
+        raw_value: string;
+        normalized_value: string;
+        status: string;
+        confidence: number;
+        severity: string;
+        tags_json: string[];
+        provenance_json: Record<string, unknown>[];
+        first_seen: string;
+        last_seen: string;
+        expires_at: string | null;
+    };
+};
+export declare function enrichIndicator(db: SqliteDb, indicatorUid: string, actor: string): {
+    enrichment_uid: string;
+    adapter_name: string;
+    is_simulated: boolean;
+    normalized_confidence: number;
+    freshness_status: string;
+    related_iocs: string[];
+    threat_actors: string[];
+    campaigns: string[];
+    summary: string;
+    enriched_at: string;
+};
+export declare function correlateObservables(db: SqliteDb, params: {
+    telemetryEventId?: number | null;
+    detectionId?: number | null;
+    nodeId?: number | null;
+    sourceIp?: string | null;
+    destinationIp?: string | null;
+    domain?: string | null;
+    url?: string | null;
+    fileHash?: string | null;
+    anomalyScore?: number | null;
+}, actor: string): Record<string, unknown>[];

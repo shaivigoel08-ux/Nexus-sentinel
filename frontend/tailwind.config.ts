@@ -5,28 +5,28 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        void: "#05080f",
-        surface: "#0a101b",
-        panel: "#0e1625",
-        elevated: "#131e30",
-        border: "#1d2c44",
-        muted: "#7d90a9",
-        ice: "#e6f0ff",
+        void: "#06090f",
+        surface: "#0b1018",
+        panel: "#0f1520",
+        elevated: "#151e2c",
+        border: "#1f2b3d",
+        muted: "#8093ad",
+        ice: "#e8eef7",
         cyan: {
-          glow: "#22d3ee",
-          dim: "#0e7490",
+          glow: "#38bdf8",
+          dim: "#0284c7",
         },
         emerald: {
-          glow: "#34d399",
+          glow: "#10b981",
         },
         amber: {
-          glow: "#fbbf24",
+          glow: "#f59e0b",
         },
         rose: {
-          glow: "#fb7185",
+          glow: "#f43f5e",
         },
         violet: {
-          glow: "#a78bfa",
+          glow: "#94a3b8",
         },
       },
       fontFamily: {
@@ -34,18 +34,18 @@ const config: Config = {
         mono: ["var(--font-mono)", "JetBrains Mono", "ui-monospace", "monospace"],
       },
       boxShadow: {
-        glow: "0 0 32px -12px rgba(34, 211, 238, 0.45)",
-        card: "0 12px 40px -24px rgba(0, 0, 0, 0.9)",
+        glow: "0 0 0 1px rgba(56, 189, 248, 0.22)",
+        card: "0 1px 2px rgba(0, 0, 0, 0.45)",
       },
       keyframes: {
         pulseRing: {
-          "0%": { transform: "scale(0.9)", opacity: "0.7" },
-          "70%": { transform: "scale(1.6)", opacity: "0" },
-          "100%": { transform: "scale(1.6)", opacity: "0" },
+          "0%": { transform: "scale(0.92)", opacity: "0.65" },
+          "70%": { transform: "scale(1.55)", opacity: "0" },
+          "100%": { transform: "scale(1.55)", opacity: "0" },
         },
       },
       animation: {
-        pulseRing: "pulseRing 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+        pulseRing: "pulseRing 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
       },
     },
   },

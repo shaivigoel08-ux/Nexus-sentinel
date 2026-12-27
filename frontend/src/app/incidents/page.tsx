@@ -28,6 +28,7 @@ import type {
   Phase5IncidentStatus,
   Phase5IncidentSummary,
   SecurityIncident,
+  UnifiedIncidentItem,
 } from "@/types/sentinel";
 
 const P5_ALLOWED_TRANSITIONS: Record<Phase5IncidentStatus, Phase5IncidentStatus[]> = {
@@ -56,10 +57,11 @@ const LEGACY_STATUSES = ["", "open", "investigating", "contained", "recovered", 
 const SEVERITIES = ["", "LOW", "MEDIUM", "HIGH", "CRITICAL"];
 
 export default function IncidentsPage() {
-  const { analystToken, setAuthModalOpen, refreshToken, refresh, pushToast } = useSentinel();
+  const { analystToken, authRequired, setAuthModalOpen, refreshToken, refresh, pushToast } = useSentinel();
   const authHeaders = useMemo(() => analystTokenHeader(analystToken), [analystToken]);
+  const canAccessProtected = Boolean(analystToken || !authRequired);
 
-  const [mode, setMode] = useState<"phase5" | "legacy">("phase5");
+  const [mode, setMode] = useState<"phase5" | "unified" | "legacy">("phase5");
 
   // Phase 5 state
   const [p5Status, setP5Status] = useState("");
@@ -86,7 +88,7 @@ export default function IncidentsPage() {
     errorStatus: p5ErrStatus,
     refetch: refetchP5,
   } = useApi<Paginated<Phase5IncidentSummary>>(
-    mode === "phase5" && analystToken ? "threat-intel/incidents" : null,
+    mode === "phase5" && canAccessProtected ? "threat-intel/incidents" : null,
     { status: p5Status || undefined, severity: p5Severity || undefined, page: p5Page, page_size: 25 },
     refreshToken,
     authHeaders,
@@ -97,10 +99,19 @@ export default function IncidentsPage() {
     loading: p5DetailLoading,
     refetch: refetchP5Detail,
   } = useApi<Phase5IncidentDetail>(
-    selectedUid && analystToken ? `threat-intel/incidents/${selectedUid}` : null,
+    selectedUid && canAccessProtected ? `threat-intel/incidents/${selectedUid}` : null,
     undefined,
     refreshToken,
     authHeaders,
+  );
+
+  const {
+    data: unifiedList,
+    loading: unifiedLoading,
+  } = useApi<Paginated<UnifiedIncidentItem>>(
+    mode === "unified" ? "incidents/unified" : null,
+    { page_size: 40 },
+    refreshToken,
   );
 
   const {
@@ -249,9 +260,10 @@ export default function IncidentsPage() {
           <>
             <Tabs
               active={mode}
-              onChange={(id) => setMode(id as "phase5" | "legacy")}
+              onChange={(id) => setMode(id as "phase5" | "unified" | "legacy")}
               tabs={[
                 { id: "phase5", label: "Phase 5 Incidents" },
+                { id: "unified", label: "Unified Sync View" },
                 { id: "legacy", label: "Phase 1 Queue" },
               ]}
             />
@@ -263,7 +275,7 @@ export default function IncidentsPage() {
       />
 
       {mode === "phase5" ? (
-        !analystToken || p5ErrStatus === 401 || p5ErrStatus === 403 || p5ErrStatus === 503 ? (
+        !canAccessProtected || p5ErrStatus === 401 || p5ErrStatus === 403 || p5ErrStatus === 503 ? (
           <UnauthorizedState
             message={p5Error ?? "Phase 5 Incident endpoints require a valid X-Analyst-Token."}
             onAuthenticate={() => setAuthModalOpen(true)}
@@ -381,6 +393,57 @@ export default function IncidentsPage() {
             )}
           </Panel>
         )
+      ) : mode === "unified" ? (
+        <Panel
+          title="Unified Synchronized Incident Graph"
+          subtitle="Bidirectionally synchronized Phase 5 enterprise incidents and Phase 1 detection incidents"
+          bodyClassName="p-0"
+        >
+          {unifiedLoading && !unifiedList ? (
+            <LoadingState label="Synchronizing unified incidents..." />
+          ) : !unifiedList || unifiedList.items.length === 0 ? (
+            <EmptyState message="No unified incidents recorded." />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-border text-[10px] uppercase tracking-wider text-muted">
+                  <tr>
+                    <th className="px-4 py-2.5">Phase 5 UID</th>
+                    <th className="px-4 py-2.5">Phase 1 Link</th>
+                    <th className="px-4 py-2.5">Title</th>
+                    <th className="px-4 py-2.5">Asset</th>
+                    <th className="px-4 py-2.5">Priority / Risk</th>
+                    <th className="px-4 py-2.5">Sync Status</th>
+                    <th className="px-4 py-2.5">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/50">
+                  {unifiedList.items.map((u) => (
+                    <tr key={u.id} className="hover:bg-elevated/30">
+                      <td className="px-4 py-2.5 font-mono text-cyan-glow">{u.incident_uid}</td>
+                      <td className="px-4 py-2.5 font-mono text-muted">{u.legacy_incident_uid ?? "—"}</td>
+                      <td className="px-4 py-2.5 text-ice">{u.title}</td>
+                      <td className="px-4 py-2.5 font-mono text-amber-glow">{u.node_code ?? "—"}</td>
+                      <td className="px-4 py-2.5 font-mono">
+                        <Badge value={u.severity} label={`${u.priority} · ${formatNumber(u.risk_score, 1)}`} />
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <Badge value={u.status} />
+                      </td>
+                      <td className="px-4 py-2.5">
+                        {u.legacy_incident_id && (
+                          <Link href={`/intelligence?incident=${u.legacy_incident_id}`} className="btn-ghost px-2 py-1 text-[10px]">
+                            <BrainCircuit className="h-3 w-3 text-cyan-glow" /> Investigate
+                          </Link>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
       ) : (
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
           <Panel
