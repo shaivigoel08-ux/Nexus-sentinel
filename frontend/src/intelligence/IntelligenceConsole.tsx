@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -37,9 +37,14 @@ export function IntelligenceConsole() {
   const searchParams = useSearchParams();
   const paramIncident = Number(searchParams.get("incident"));
   const { refreshToken, refresh } = useSentinel();
-  const [incidentId, setIncidentId] = useState<number | null>(
-    Number.isFinite(paramIncident) && paramIncident > 0 ? paramIncident : null,
-  );
+  const urlIncidentId = Number.isFinite(paramIncident) && paramIncident > 0 ? paramIncident : null;
+  const [manualSelection, setManualSelection] = useState<{
+    forUrlIncidentId: number | null;
+    incidentId: number | null;
+  }>({ forUrlIncidentId: urlIncidentId, incidentId: null });
+  const setIncidentId = (id: number | null) => {
+    setManualSelection({ forUrlIncidentId: urlIncidentId, incidentId: id });
+  };
   const [token, setToken] = useState(process.env.NEXT_PUBLIC_ANALYST_TOKEN || "");
   const [actor, setActor] = useState("soc-analyst");
   const [note, setNote] = useState("");
@@ -48,16 +53,13 @@ export function IntelligenceConsole() {
 
   const { data: incidentList } = useApi<Paginated<SecurityIncident>>("incidents?page_size=50", undefined, refreshToken);
 
-  useEffect(() => {
-    if (Number.isFinite(paramIncident) && paramIncident > 0) setIncidentId(paramIncident);
-  }, [paramIncident]);
-
-  useEffect(() => {
-    if (incidentId === null && incidentList?.items.length) {
-      const preferred = incidentList.items.find((i) => i.status === "open" || i.status === "investigating");
-      setIncidentId(preferred?.id ?? incidentList.items[0].id);
-    }
-  }, [incidentId, incidentList]);
+  const activeManualId =
+    manualSelection.forUrlIncidentId === urlIncidentId ? manualSelection.incidentId : null;
+  const defaultIncidentId = incidentList?.items.length
+    ? (incidentList.items.find((i) => i.status === "open" || i.status === "investigating")?.id ??
+      incidentList.items[0].id)
+    : null;
+  const incidentId = activeManualId ?? urlIncidentId ?? defaultIncidentId;
 
   const {
     data: assessment,

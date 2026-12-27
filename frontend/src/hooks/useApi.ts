@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError, apiGet } from "@/services/api";
 
 interface AsyncState<T> {
@@ -17,30 +17,31 @@ export function useApi<T>(
   trigger?: number,
   headers?: Record<string, string>,
 ): AsyncState<T> {
-  const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState<boolean>(Boolean(path));
-  const [error, setError] = useState<string | null>(null);
-  const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [localTrigger, setLocalTrigger] = useState(0);
   const paramsKey = JSON.stringify(params ?? {});
   const headersKey = JSON.stringify(headers ?? {});
-  const active = useRef(true);
+  const requestKey = path ? `${path}|${paramsKey}|${headersKey}|${trigger ?? 0}|${localTrigger}` : null;
+
+  const [state, setState] = useState<{
+    key: string | null;
+    data: T | null;
+    error: string | null;
+    errorStatus: number | null;
+  }>({
+    key: null,
+    data: null,
+    error: null,
+    errorStatus: null,
+  });
 
   const refetch = useCallback(() => setLocalTrigger((n) => n + 1), []);
 
   useEffect(() => {
-    active.current = true;
-    if (!path) {
-      setData(null);
-      setLoading(false);
-      setError(null);
-      setErrorStatus(null);
+    if (!path || !requestKey) {
       return;
     }
+    let isCurrent = true;
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
-    setErrorStatus(null);
     apiGet<T>(
       path,
       params ? JSON.parse(paramsKey) : undefined,
@@ -48,22 +49,32 @@ export function useApi<T>(
       headers ? JSON.parse(headersKey) : undefined,
     )
       .then((result) => {
-        if (!active.current) return;
-        setData(result);
-        setLoading(false);
+        if (!isCurrent) return;
+        setState({ key: requestKey, data: result, error: null, errorStatus: null });
       })
       .catch((err: unknown) => {
-        if (!active.current || (err instanceof DOMException && err.name === "AbortError")) return;
-        setError(err instanceof Error ? err.message : "Request failed");
-        setErrorStatus(err instanceof ApiError ? err.status : null);
-        setLoading(false);
+        if (!isCurrent || (err instanceof DOMException && err.name === "AbortError")) return;
+        setState({
+          key: requestKey,
+          data: null,
+          error: err instanceof Error ? err.message : "Request failed",
+          errorStatus: err instanceof ApiError ? err.status : null,
+        });
       });
     return () => {
-      active.current = false;
+      isCurrent = false;
       controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, paramsKey, headersKey, trigger, localTrigger]);
+  }, [requestKey]);
 
-  return { data, loading, error, errorStatus, refetch };
+  const isSettled = requestKey !== null && state.key === requestKey;
+
+  return {
+    data: isSettled ? state.data : null,
+    loading: requestKey !== null && !isSettled,
+    error: isSettled ? state.error : null,
+    errorStatus: isSettled ? state.errorStatus : null,
+    refetch,
+  };
 }
