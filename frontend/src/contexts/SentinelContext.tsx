@@ -83,7 +83,17 @@ export function SentinelProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refreshSimulation();
+    let cancelled = false;
+    apiGet<SimulationStatus>("simulation/status")
+      .then((status) => {
+        if (cancelled) return;
+        setSimulation(status);
+        setSimulationError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setSimulationError(err instanceof Error ? err.message : "Unable to load simulation status");
+      });
     const offState = sentinelSocket.onState((state, attempt) => {
       setConnectionState(state);
       setReconnectAttempt(attempt);
@@ -117,6 +127,7 @@ export function SentinelProvider({ children }: { children: React.ReactNode }) {
     });
     sentinelSocket.start();
     return () => {
+      cancelled = true;
       offState();
       offMessage();
       sentinelSocket.stop();
