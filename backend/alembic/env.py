@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.database.base import Base
 import app.models.sentinel  # noqa: F401 - register all models
 import app.threat_intelligence.models  # noqa: F401 - register Phase 5 models
+import app.services.phase8_integration.models  # noqa: F401 - register Phase 8 models
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.effective_database_url.replace("%", "%%"))
