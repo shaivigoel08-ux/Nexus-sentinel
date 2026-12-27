@@ -1,8 +1,19 @@
 "use client";
 
-import React from "react";
-import { AlertTriangle, Inbox, Loader2, RefreshCw } from "lucide-react";
+import React, { useEffect } from "react";
+import {
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  Inbox,
+  KeyRound,
+  Loader2,
+  RefreshCw,
+  ShieldAlert,
+  X,
+} from "lucide-react";
 import { motion } from "framer-motion";
+import type { ToastMessage } from "@/contexts/SentinelContext";
 
 export function Panel({
   title,
@@ -27,7 +38,7 @@ export function Panel({
             {title && <h2 className="panel-title">{title}</h2>}
             {subtitle && <p className="mt-0.5 text-[11px] text-muted">{subtitle}</p>}
           </div>
-          {action && <div className="flex items-center gap-2">{action}</div>}
+          {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
         </div>
       )}
       <div className={bodyClassName}>{children}</div>
@@ -80,9 +91,9 @@ export function KpiCard({
   };
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
+      transition={{ duration: 0.2 }}
       className="panel relative overflow-hidden p-4"
     >
       <div className="flex items-start justify-between gap-3">
@@ -103,14 +114,42 @@ const badgeStyles: Record<string, string> = {
   recovered: "border-emerald-glow/35 bg-emerald-glow/10 text-emerald-glow",
   completed: "border-emerald-glow/35 bg-emerald-glow/10 text-emerald-glow",
   approved: "border-emerald-glow/35 bg-emerald-glow/10 text-emerald-glow",
+  active: "border-emerald-glow/35 bg-emerald-glow/10 text-emerald-glow",
+  permitted: "border-emerald-glow/35 bg-emerald-glow/10 text-emerald-glow",
+  NORMAL: "border-emerald-glow/35 bg-emerald-glow/10 text-emerald-glow",
+  RESOLVED: "border-emerald-glow/35 bg-emerald-glow/10 text-emerald-glow",
+  SIMULATED_EXECUTED: "border-emerald-glow/35 bg-emerald-glow/10 text-emerald-glow",
   idle: "border-border bg-elevated/70 text-muted",
   dismissed: "border-border bg-elevated/70 text-muted",
+  inactive: "border-border bg-elevated/70 text-muted",
+  CLOSED: "border-border bg-elevated/70 text-muted",
+  no_match: "border-border bg-elevated/70 text-muted",
+  UNKNOWN: "border-border bg-elevated/70 text-muted",
   suspicious: "border-amber-glow/40 bg-amber-glow/10 text-amber-glow",
   investigating: "border-amber-glow/40 bg-amber-glow/10 text-amber-glow",
+  INVESTIGATING: "border-amber-glow/40 bg-amber-glow/10 text-amber-glow",
+  TRIAGED: "border-amber-glow/40 bg-amber-glow/10 text-amber-glow",
+  CONTAINMENT_PENDING: "border-amber-glow/40 bg-amber-glow/10 text-amber-glow",
+  PENDING_APPROVAL: "border-amber-glow/40 bg-amber-glow/10 text-amber-glow",
   paused: "border-amber-glow/40 bg-amber-glow/10 text-amber-glow",
+  expired: "border-amber-glow/40 bg-amber-glow/10 text-amber-glow",
+  restricted: "border-amber-glow/40 bg-amber-glow/10 text-amber-glow",
+  LOW_WATCH: "border-cyan-glow/35 bg-cyan-glow/10 text-cyan-glow",
+  ELEVATED: "border-amber-glow/40 bg-amber-glow/10 text-amber-glow",
+  contextual_association: "border-amber-glow/40 bg-amber-glow/10 text-amber-glow",
+  simulated_intelligence: "border-violet-glow/40 bg-violet-glow/10 text-violet-glow",
   open: "border-rose-glow/40 bg-rose-glow/10 text-rose-glow",
+  NEW: "border-rose-glow/40 bg-rose-glow/10 text-rose-glow",
   isolated: "border-rose-glow/40 bg-rose-glow/10 text-rose-glow",
+  revoked: "border-rose-glow/40 bg-rose-glow/10 text-rose-glow",
+  prohibited: "border-rose-glow/40 bg-rose-glow/10 text-rose-glow",
+  FAILED: "border-rose-glow/40 bg-rose-glow/10 text-rose-glow",
+  REJECTED: "border-rose-glow/40 bg-rose-glow/10 text-rose-glow",
+  direct_ioc_match: "border-rose-glow/50 bg-rose-glow/15 text-rose-glow",
   contained: "border-violet-glow/40 bg-violet-glow/10 text-violet-glow",
+  CONTAINED: "border-violet-glow/40 bg-violet-glow/10 text-violet-glow",
+  ROLLED_BACK: "border-cyan-glow/40 bg-cyan-glow/10 text-cyan-glow",
+  RECOVERY: "border-cyan-glow/40 bg-cyan-glow/10 text-cyan-glow",
   running: "border-cyan-glow/40 bg-cyan-glow/10 text-cyan-glow",
   recovering: "border-cyan-glow/40 bg-cyan-glow/10 text-cyan-glow",
   rejected: "border-rose-glow/40 bg-rose-glow/10 text-rose-glow",
@@ -121,9 +160,10 @@ const badgeStyles: Record<string, string> = {
 };
 
 export function Badge({ value, label }: { value: string; label?: string }) {
-  const key = value?.toUpperCase?.() in badgeStyles ? value.toUpperCase() : value;
+  const upper = value?.toUpperCase?.() ?? "";
+  const cls = badgeStyles[value] || badgeStyles[upper] || "border-border bg-elevated/70 text-muted";
   return (
-    <span className={`chip ${badgeStyles[key] || badgeStyles[value] || "border-border bg-elevated/70 text-muted"}`}>
+    <span className={`chip ${cls}`}>
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {label ?? value}
     </span>
@@ -132,7 +172,7 @@ export function Badge({ value, label }: { value: string; label?: string }) {
 
 export function LoadingState({ label = "Loading live backend data..." }: { label?: string }) {
   return (
-    <div className="flex min-h-[180px] flex-col items-center justify-center gap-3 text-muted">
+    <div className="flex min-h-[180px] flex-col items-center justify-center gap-3 text-muted" role="status">
       <Loader2 className="h-5 w-5 animate-spin text-cyan-glow" />
       <p className="font-mono text-xs tracking-wide">{label}</p>
     </div>
@@ -147,7 +187,10 @@ export function ErrorState({
   onRetry?: () => void;
 }) {
   return (
-    <div className="flex min-h-[180px] flex-col items-center justify-center gap-3 rounded-lg border border-rose-glow/30 bg-rose-glow/5 p-6 text-center">
+    <div
+      className="flex min-h-[180px] flex-col items-center justify-center gap-3 rounded-lg border border-rose-glow/30 bg-rose-glow/5 p-6 text-center"
+      role="alert"
+    >
       <AlertTriangle className="h-5 w-5 text-rose-glow" />
       <p className="max-w-md text-sm text-rose-glow/90">{message}</p>
       {onRetry && (
@@ -159,11 +202,261 @@ export function ErrorState({
   );
 }
 
+export function UnauthorizedState({
+  message = "Analyst authentication is required to access this protected endpoint.",
+  onAuthenticate,
+}: {
+  message?: string;
+  onAuthenticate: () => void;
+}) {
+  return (
+    <div
+      className="flex min-h-[200px] flex-col items-center justify-center gap-3 rounded-lg border border-amber-glow/35 bg-amber-glow/5 p-6 text-center"
+      role="alert"
+    >
+      <ShieldAlert className="h-6 w-6 text-amber-glow" />
+      <p className="text-sm font-medium text-ice">Analyst Token Required</p>
+      <p className="max-w-md text-xs text-muted">{message}</p>
+      <button type="button" onClick={onAuthenticate} className="btn-primary mt-1">
+        <KeyRound className="h-3.5 w-3.5" /> Configure Analyst Token
+      </button>
+    </div>
+  );
+}
+
 export function EmptyState({ message = "No records match the current view." }: { message?: string }) {
   return (
     <div className="flex min-h-[140px] flex-col items-center justify-center gap-2 text-muted">
       <Inbox className="h-5 w-5 text-muted/60" />
       <p className="text-xs">{message}</p>
+    </div>
+  );
+}
+
+export function Tabs({
+  tabs,
+  active,
+  onChange,
+}: {
+  tabs: Array<{ id: string; label: string; count?: number }>;
+  active: string;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-1 rounded-lg border border-border bg-elevated/40 p-1" role="tablist">
+      {tabs.map((tab) => {
+        const isSelected = tab.id === active;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={isSelected}
+            onClick={() => onChange(tab.id)}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+              isSelected
+                ? "bg-cyan-glow/15 text-cyan-glow shadow-glow"
+                : "text-muted hover:text-ice"
+            }`}
+          >
+            <span>{tab.label}</span>
+            {tab.count !== undefined && (
+              <span className="rounded bg-void/70 px-1.5 py-0.5 font-mono text-[10px]">{tab.count}</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function PaginationBar({
+  page,
+  pages,
+  total,
+  onPageChange,
+}: {
+  page: number;
+  pages: number;
+  total: number;
+  onPageChange: (next: number) => void;
+}) {
+  if (pages <= 1 && total === 0) return null;
+  return (
+    <div className="flex items-center justify-between border-t border-border/70 px-4 py-3 text-xs text-muted">
+      <span className="font-mono text-[11px]">
+        Page {page} of {Math.max(1, pages)} · {total.toLocaleString()} total
+      </span>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          className="btn-ghost px-2.5 py-1 text-[11px]"
+          disabled={page <= 1}
+          onClick={() => onPageChange(page - 1)}
+          aria-label="Previous page"
+        >
+          <ChevronLeft className="h-3.5 w-3.5" /> Prev
+        </button>
+        <button
+          type="button"
+          className="btn-ghost px-2.5 py-1 text-[11px]"
+          disabled={page >= pages}
+          onClick={() => onPageChange(page + 1)}
+          aria-label="Next page"
+        >
+          Next <ChevronRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function Modal({
+  open,
+  title,
+  subtitle,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="absolute inset-0 bg-void/80 backdrop-blur-sm" onClick={onClose} />
+      <div className="panel relative z-10 w-full max-w-lg border-cyan-glow/30 bg-surface p-5 shadow-2xl">
+        <div className="mb-4 flex items-start justify-between gap-3 border-b border-border/70 pb-3">
+          <div>
+            <h2 className="text-base font-semibold text-ice">{title}</h2>
+            {subtitle && <p className="mt-0.5 text-xs text-muted">{subtitle}</p>}
+          </div>
+          <button type="button" onClick={onClose} className="rounded-md p-1 text-muted hover:text-ice" aria-label="Close modal">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function ConfirmDialog({
+  open,
+  title,
+  description,
+  confirmLabel = "Confirm",
+  tone = "primary",
+  busy = false,
+  onConfirm,
+  onCancel,
+}: {
+  open: boolean;
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  tone?: "primary" | "danger" | "success";
+  busy?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const btnCls = tone === "danger" ? "btn-danger" : tone === "success" ? "btn-success" : "btn-primary";
+  return (
+    <Modal open={open} title={title} onClose={onCancel}>
+      <p className="text-sm leading-relaxed text-ice/90">{description}</p>
+      <div className="mt-5 flex justify-end gap-2">
+        <button type="button" className="btn-ghost" onClick={onCancel} disabled={busy}>
+          Cancel
+        </button>
+        <button type="button" className={btnCls} onClick={onConfirm} disabled={busy}>
+          {busy ? "Processing..." : confirmLabel}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+export function Drawer({
+  open,
+  title,
+  subtitle,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="absolute inset-0 bg-void/75 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative z-10 flex h-full w-full max-w-xl flex-col border-l border-border bg-surface shadow-2xl">
+        <div className="flex items-start justify-between gap-3 border-b border-border/70 px-5 py-4">
+          <div>
+            <h2 className="text-base font-semibold text-ice">{title}</h2>
+            {subtitle && <p className="mt-0.5 font-mono text-[11px] text-muted">{subtitle}</p>}
+          </div>
+          <button type="button" onClick={onClose} className="rounded-md p-1 text-muted hover:text-ice" aria-label="Close drawer">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-5">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export function ToastContainer({
+  toasts,
+  onDismiss,
+}: {
+  toasts: ToastMessage[];
+  onDismiss: (id: string) => void;
+}) {
+  if (toasts.length === 0) return null;
+  const toneCls: Record<ToastMessage["tone"], string> = {
+    success: "border-emerald-glow/40 bg-surface/95 text-emerald-glow",
+    error: "border-rose-glow/40 bg-surface/95 text-rose-glow",
+    warning: "border-amber-glow/40 bg-surface/95 text-amber-glow",
+    info: "border-cyan-glow/40 bg-surface/95 text-cyan-glow",
+  };
+  return (
+    <div className="fixed bottom-4 right-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2" aria-live="polite">
+      {toasts.map((t) => (
+        <div key={t.id} className={`rounded-lg border p-3 shadow-xl backdrop-blur-md ${toneCls[t.tone]}`}>
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-xs font-semibold">{t.title}</p>
+            <button type="button" onClick={() => onDismiss(t.id)} className="text-muted hover:text-ice" aria-label="Dismiss notification">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          {t.detail && <p className="mt-1 text-[11px] text-ice/80">{t.detail}</p>}
+        </div>
+      ))}
     </div>
   );
 }
