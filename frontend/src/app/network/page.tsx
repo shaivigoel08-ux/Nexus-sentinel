@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   Box,
@@ -91,6 +91,39 @@ export default function NetworkPage() {
   );
 
   const [viewMode, setViewMode] = useState<"3d" | "2d">("3d");
+  const [vizExpanded, setVizExpanded] = useState(false);
+
+  // Connect NEXUS // AIR COMMAND spatial two-hand gestures to the 3D Twin
+  useEffect(() => {
+    const onExpand = () => {
+      setViewMode("3d");
+      setVizExpanded(true);
+    };
+    const onMinimize = () => {
+      setVizExpanded(false);
+    };
+    const onZoomIn = () => {
+      twin3DRef.current?.zoomIn?.();
+    };
+    const onZoomOut = () => {
+      twin3DRef.current?.zoomOut?.();
+    };
+    const onRotate = () => {
+      twin3DRef.current?.reset?.();
+    };
+    window.addEventListener("nexus:air-viz-expand", onExpand);
+    window.addEventListener("nexus:air-viz-minimize", onMinimize);
+    window.addEventListener("nexus:air-viz-zoom-in", onZoomIn);
+    window.addEventListener("nexus:air-viz-zoom-out", onZoomOut);
+    window.addEventListener("nexus:air-viz-rotate", onRotate);
+    return () => {
+      window.removeEventListener("nexus:air-viz-expand", onExpand);
+      window.removeEventListener("nexus:air-viz-minimize", onMinimize);
+      window.removeEventListener("nexus:air-viz-zoom-in", onZoomIn);
+      window.removeEventListener("nexus:air-viz-zoom-out", onZoomOut);
+      window.removeEventListener("nexus:air-viz-rotate", onRotate);
+    };
+  }, []);
   const [nodeType, setNodeType] = useState("all");
   const [status, setStatus] = useState("all");
   const [zone, setZone] = useState("all");
@@ -580,16 +613,27 @@ export default function NetworkPage() {
             {filtered.nodes.length === 0 ? (
               <EmptyState message="No nodes match the active topology filters." />
             ) : viewMode === "3d" ? (
-              <DigitalTwin3D
-                ref={twin3DRef}
-                nodes={filtered.nodes}
-                connections={filtered.connections}
-                zones={zonesData?.items}
-                selectedId={selectedId}
-                onSelect={setSelectedId}
-                attackPaths={attackPaths}
-                highlightPath={activeReachPath}
-              />
+              <div className={vizExpanded ? "fixed inset-4 z-[70] border border-[#00ff88]/50 bg-[#05080a] p-2 shadow-[0_0_48px_rgba(0,255,136,0.2)]" : ""}>
+                {vizExpanded && (
+                  <button
+                    type="button"
+                    onClick={() => setVizExpanded(false)}
+                    className="mb-2 border border-[#00e5ff]/60 bg-[#071216] px-2.5 py-1 font-mono text-[10px] uppercase text-[#00e5ff] hover:bg-[#00e5ff]/15"
+                  >
+                    Exit Expanded 3D View
+                  </button>
+                )}
+                <DigitalTwin3D
+                  ref={twin3DRef}
+                  nodes={filtered.nodes}
+                  connections={filtered.connections}
+                  zones={zonesData?.items}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                  attackPaths={attackPaths}
+                  highlightPath={activeReachPath}
+                />
+              </div>
             ) : (
               <TopologyGraph
                 ref={graph2DRef}
