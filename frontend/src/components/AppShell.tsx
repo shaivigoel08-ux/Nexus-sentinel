@@ -121,24 +121,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sidebarContent = (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2.5 border-b border-border px-4 py-3.5">
-        <div className="flex h-8 w-8 items-center justify-center rounded border border-cyan-glow/40 bg-cyan-glow/10 text-cyan-glow">
-          <ShieldCheck className="h-4 w-4" />
+        <div className="relative flex h-8 w-8 items-center justify-center border border-[#3a3a3a] bg-void text-ice">
+          <span className="hud-bracket-tl !h-2 !w-2 !border-t !border-l" />
+          <span className="hud-bracket-br !h-2 !w-2 !border-b !border-r" />
+          <ShieldCheck className="h-4 w-4 text-[#cf4a3a]" />
         </div>
         <div>
-          <p className="text-xs font-bold tracking-[0.18em] text-ice">NEXUS</p>
-          <p className="font-mono text-[9px] tracking-[0.24em] text-muted">SENTINEL SOC</p>
+          <p className="text-xs font-bold tracking-[0.2em] text-ice">NEXUS</p>
+          <p className="font-mono text-[9px] tracking-[0.24em] text-muted">SENTINEL HUD</p>
         </div>
       </div>
 
-      <div className="mx-3 mt-3 rounded border border-border bg-void/60 px-2.5 py-2">
+      <div className="mx-3 mt-3 border border-border bg-void px-2.5 py-2">
         <div className="flex items-center justify-between">
-          <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-cyan-glow">
+          <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-ice">
             Synthetic Sandbox
           </span>
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-glow" />
+          <span className="h-1.5 w-1.5 bg-[#cf4a3a]" />
         </div>
         <p className="mt-0.5 text-[10px] leading-snug text-muted">
-          Isolated telemetry, assets, and responses.
+          Isolated telemetry &amp; operations.
         </p>
       </div>
 
@@ -151,18 +153,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               key={item.href}
               href={item.href}
               onClick={() => setMobileOpen(false)}
-              className={`group flex items-center gap-2.5 rounded px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+              className={`group flex items-center gap-2.5 px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
                 active
-                  ? "border border-cyan-glow/40 bg-cyan-glow/10 text-cyan-glow"
-                  : "border border-transparent text-muted hover:bg-elevated/60 hover:text-ice"
+                  ? "border border-[#cf4a3a]/60 bg-[#cf4a3a]/10 text-white"
+                  : "border border-transparent text-muted hover:border-border hover:bg-elevated hover:text-ice"
               }`}
             >
-              <Icon className={`h-3.5 w-3.5 ${active ? "text-cyan-glow" : "text-muted group-hover:text-ice"}`} />
+              <Icon className={`h-3.5 w-3.5 ${active ? "text-[#cf4a3a]" : "text-muted group-hover:text-ice"}`} />
               <span className="flex-1 truncate">{item.label}</span>
-              <span className={`font-mono text-[9px] tabular ${active ? "text-cyan-glow/80" : "text-muted/40"}`}>
-                {item.code}
+              <span className={`font-mono text-[9px] tabular ${active ? "text-[#cf4a3a]" : "text-muted/50"}`}>
+                [{item.code}]
               </span>
-              {active && <ChevronRight className="h-3 w-3 text-cyan-glow" />}
+              {active && <ChevronRight className="h-3 w-3 text-[#cf4a3a]" />}
             </Link>
           );
         })}
@@ -171,7 +173,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="border-t border-border px-4 py-3 font-mono text-[10px]">
         <div className="flex items-center justify-between text-muted">
           <span>ENGINE</span>
-          <span className="text-emerald-glow">TS v2.0</span>
+          <span className="text-ice">TS v2.0</span>
         </div>
         <p className="mt-0.5 text-[9px] text-muted/70">SharedEventBus · SQLite</p>
       </div>

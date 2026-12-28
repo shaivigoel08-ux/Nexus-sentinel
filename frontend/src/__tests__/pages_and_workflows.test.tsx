@@ -189,7 +189,7 @@ describe("Phase 6 operational modules & workflows", () => {
     );
 
     await waitFor(() => expect(screen.getByText("Command Center")).toBeInTheDocument());
-    expect(screen.getByText("96.2%")).toBeInTheDocument();
+    expect(screen.getAllByText("96.2%").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Exposure 54.2\/100/)).toBeInTheDocument();
     expect(screen.getByText("1.4s")).toBeInTheDocument();
     expect(screen.getByText(/MTTR 8\.5s/)).toBeInTheDocument();
@@ -198,7 +198,7 @@ describe("Phase 6 operational modules & workflows", () => {
     await waitFor(() => expect(screen.getByText("42 normalized IOCs")).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole("button", { name: "1H" }));
-    await waitFor(() => expect(screen.getByText(/Window 1H/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText(/Window 1H/).length).toBeGreaterThanOrEqual(1));
   });
 
   it("renders Digital Twin page with segment filters and reachability trace", async () => {

@@ -5,41 +5,47 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        void: "#06090f",
-        surface: "#0b1018",
-        panel: "#0f1520",
-        elevated: "#151e2c",
-        border: "#1f2b3d",
-        muted: "#8093ad",
-        ice: "#e8eef7",
+        void: "#050505",
+        surface: "#0a0a0a",
+        panel: "#0e0e0e",
+        elevated: "#171717",
+        border: "#262626",
+        muted: "#8a8a8a",
+        ice: "#f0f0f0",
+        tactical: {
+          red: "#cf4a3a",
+          redDim: "#7d2c22",
+          line: "#333333",
+          grid: "#151515",
+        },
         cyan: {
-          glow: "#38bdf8",
-          dim: "#0284c7",
+          glow: "#e5e5e5",
+          dim: "#a3a3a3",
         },
         emerald: {
-          glow: "#10b981",
+          glow: "#8aa88e",
         },
         amber: {
-          glow: "#f59e0b",
+          glow: "#c98b4b",
         },
         rose: {
-          glow: "#f43f5e",
+          glow: "#cf4a3a",
         },
         violet: {
-          glow: "#94a3b8",
+          glow: "#a3a3a3",
         },
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "Inter", "system-ui", "sans-serif"],
-        mono: ["var(--font-mono)", "JetBrains Mono", "ui-monospace", "monospace"],
+        sans: ["var(--font-mono)", "JetBrains Mono", "Cascadia Code", "ui-monospace", "monospace"],
+        mono: ["var(--font-mono)", "JetBrains Mono", "Cascadia Code", "ui-monospace", "monospace"],
       },
       boxShadow: {
-        glow: "0 0 0 1px rgba(56, 189, 248, 0.22)",
-        card: "0 1px 2px rgba(0, 0, 0, 0.45)",
+        glow: "0 0 0 1px rgba(207, 74, 58, 0.35)",
+        card: "none",
       },
       keyframes: {
         pulseRing: {
-          "0%": { transform: "scale(0.92)", opacity: "0.65" },
+          "0%": { transform: "scale(0.92)", opacity: "0.7" },
           "70%": { transform: "scale(1.55)", opacity: "0" },
           "100%": { transform: "scale(1.55)", opacity: "0" },
         },
