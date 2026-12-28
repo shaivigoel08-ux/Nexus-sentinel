@@ -1,15 +1,14 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   BarChart3,
   Bell,
   BrainCircuit,
   CheckCheck,
-  ChevronRight,
   ClipboardList,
   ExternalLink,
   FileText,
@@ -17,8 +16,11 @@ import {
   LayoutDashboard,
   Menu,
   Network,
+  PanelLeftClose,
+  PanelLeftOpen,
   PlayCircle,
   Radio,
+  Search,
   ShieldAlert,
   ShieldCheck,
   ShieldOff,
@@ -31,32 +33,68 @@ import { useSentinel } from "@/contexts/SentinelContext";
 import { API_CONFIG_ERROR, API_DOCS_URL } from "@/services/api";
 import { Badge, Drawer, Modal, ToastContainer, formatTime } from "@/components/ui";
 import { AirCommandWidget } from "@/air-command/AirCommandWidget";
+import { DoomMaskEmblem } from "@/components/DoomMaskEmblem";
 
-const NAV = [
-  { href: "/", label: "Command Center", icon: LayoutDashboard, code: "01" },
-  { href: "/network", label: "Digital Twin", icon: Network, code: "02" },
-  { href: "/threat-intel", label: "Threat Intel", icon: ShieldAlert, code: "03" },
-  { href: "/incidents", label: "Incident Command", icon: Radio, code: "04" },
-  { href: "/ml-explainability", label: "ML Explainability", icon: Sparkles, code: "05" },
-  { href: "/response", label: "SOAR / Response", icon: ShieldOff, code: "06" },
-  { href: "/telemetry", label: "Telemetry Stream", icon: Activity, code: "07" },
-  { href: "/detection", label: "Threat Detection", icon: ShieldCheck, code: "08" },
-  { href: "/simulation", label: "Simulation Studio", icon: PlayCircle, code: "09" },
-  { href: "/analytics", label: "Threat Analytics", icon: BarChart3, code: "10" },
-  { href: "/reports", label: "Executive Reports", icon: FileText, code: "11" },
-  { href: "/intelligence", label: "AI Intelligence", icon: BrainCircuit, code: "12" },
-  { href: "/audit", label: "Audit & Ledger", icon: ClipboardList, code: "13" },
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  group: string;
+}
+
+const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
+  {
+    title: "COMMAND",
+    items: [
+      { href: "/", label: "Command Center", icon: LayoutDashboard, group: "COMMAND" },
+      { href: "/network", label: "Digital Twin", icon: Network, group: "COMMAND" },
+      { href: "/simulation", label: "Simulation Studio", icon: PlayCircle, group: "COMMAND" },
+    ],
+  },
+  {
+    title: "INTELLIGENCE",
+    items: [
+      { href: "/threat-intel", label: "Threat Intelligence", icon: ShieldAlert, group: "INTELLIGENCE" },
+      { href: "/intelligence", label: "AI Intelligence", icon: BrainCircuit, group: "INTELLIGENCE" },
+      { href: "/ml-explainability", label: "ML Explainability", icon: Sparkles, group: "INTELLIGENCE" },
+    ],
+  },
+  {
+    title: "OPERATIONS",
+    items: [
+      { href: "/incidents", label: "Incident Command", icon: Radio, group: "OPERATIONS" },
+      { href: "/response", label: "SOAR / Response", icon: ShieldOff, group: "OPERATIONS" },
+      { href: "/detection", label: "Threat Detection", icon: ShieldCheck, group: "OPERATIONS" },
+    ],
+  },
+  {
+    title: "MONITORING",
+    items: [
+      { href: "/telemetry", label: "Telemetry Stream", icon: Activity, group: "MONITORING" },
+      { href: "/analytics", label: "Threat Analytics", icon: BarChart3, group: "MONITORING" },
+    ],
+  },
+  {
+    title: "REPORTING",
+    items: [
+      { href: "/reports", label: "Executive Reports", icon: FileText, group: "REPORTING" },
+      { href: "/audit", label: "Audit & Ledger", icon: ClipboardList, group: "REPORTING" },
+    ],
+  },
 ];
 
+const ALL_NAV = NAV_GROUPS.flatMap((g) => g.items);
+
 const WS_LABEL = {
-  connected: { text: "WS LIVE", cls: "text-emerald-glow border-emerald-glow/35 bg-emerald-glow/10" },
-  connecting: { text: "WS INIT", cls: "text-amber-glow border-amber-glow/35 bg-amber-glow/10" },
-  reconnecting: { text: "WS RETRY", cls: "text-amber-glow border-amber-glow/35 bg-amber-glow/10" },
-  disconnected: { text: "WS DOWN", cls: "text-rose-glow border-rose-glow/35 bg-rose-glow/10" },
+  connected: { text: "WS LIVE", cls: "text-[#00D98B] border-[#00D98B]/35 bg-[#00D98B]/10" },
+  connecting: { text: "WS INIT", cls: "text-[#F59E0B] border-[#F59E0B]/35 bg-[#F59E0B]/10" },
+  reconnecting: { text: "WS RETRY", cls: "text-[#F59E0B] border-[#F59E0B]/35 bg-[#F59E0B]/10" },
+  disconnected: { text: "WS DOWN", cls: "text-[#EF4444] border-[#EF4444]/35 bg-[#EF4444]/10" },
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const {
     connectionState,
     reconnectAttempt,
@@ -79,12 +117,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     markAllNotificationsRead,
     clearNotifications,
   } = useSentinel();
+
+  const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [notifFilter, setNotifFilter] = useState<"all" | "unread" | "high">("all");
   const [utcNow, setUtcNow] = useState("");
   const [draftToken, setDraftToken] = useState(analystToken);
   const [draftActor, setDraftActor] = useState(analystActor);
+
   const ws = WS_LABEL[connectionState];
 
   useEffect(() => {
@@ -94,17 +137,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}:${String(d.getUTCSeconds()).padStart(2, "0")}Z`,
       );
     };
-    updateClock();
-    const t = setInterval(updateClock, 1000);
-    return () => clearInterval(t);
+    const t0 = window.setTimeout(updateClock, 0);
+    const t = window.setInterval(updateClock, 1000);
+    return () => {
+      window.clearTimeout(t0);
+      window.clearInterval(t);
+    };
   }, []);
 
-  const activeNav = NAV.find((n) => n.href === pathname);
+  // Ctrl+K / Cmd+K global command search shortcut
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((v) => !v);
+      } else if (e.key === "Escape") {
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const activeNav = ALL_NAV.find((n) => n.href === pathname);
   const filteredNotifs = notifications.filter((n) => {
     if (notifFilter === "unread") return !n.read;
     if (notifFilter === "high") return n.severity === "CRITICAL" || n.severity === "HIGH";
     return true;
   });
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return ALL_NAV;
+    return ALL_NAV.filter(
+      (n) => n.label.toLowerCase().includes(q) || n.group.toLowerCase().includes(q) || n.href.includes(q),
+    );
+  }, [searchQuery]);
 
   function saveAuthSession(e: React.FormEvent) {
     e.preventDefault();
@@ -119,119 +187,160 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
   }
 
-  const sidebarContent = (
+  const sidebarContent = (isCompact: boolean) => (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2.5 border-b border-border px-4 py-3.5">
-        <div className="relative flex h-8 w-8 items-center justify-center border border-[#3a3a3a] bg-void text-ice">
-          <span className="hud-bracket-tl !h-2 !w-2 !border-t !border-l" />
-          <span className="hud-bracket-br !h-2 !w-2 !border-b !border-r" />
-          <ShieldCheck className="h-4 w-4 text-[#cf4a3a]" />
-        </div>
-        <div>
-          <p className="text-xs font-bold tracking-[0.2em] text-ice">NEXUS</p>
-          <p className="font-mono text-[9px] tracking-[0.24em] text-muted">SENTINEL HUD</p>
-        </div>
+      {/* Enterprise Brand Header with subtle metallic insignia */}
+      <div className={`flex items-center border-b border-[#1C3528] py-3.5 ${isCompact ? "justify-center px-2" : "justify-between px-4"}`}>
+        <Link href="/" className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#244434] bg-[#06110C]">
+            <DoomMaskEmblem className="h-6 w-6" />
+          </div>
+          {!isCompact && (
+            <div className="min-w-0">
+              <p className="truncate text-xs font-bold tracking-[0.16em] text-[#E6F0E9]">
+                NEXUS SENTINEL
+              </p>
+              <p className="truncate font-mono text-[9px] tracking-[0.14em] text-[#00D98B]">
+                LATVERIA TACTICAL OS
+              </p>
+            </div>
+          )}
+        </Link>
+        {!isCompact && (
+          <button
+            type="button"
+            onClick={() => setCollapsed(true)}
+            className="hidden rounded-md p-1 text-[#91A49A] hover:bg-[#10251A] hover:text-[#E6F0E9] lg:inline-flex"
+            title="Collapse sidebar"
+            aria-label="Collapse sidebar"
+          >
+            <PanelLeftClose className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
 
-      <div className="mx-3 mt-3 border border-border bg-void px-2.5 py-2">
-        <div className="flex items-center justify-between">
-          <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-ice">
-            Synthetic Sandbox
-          </span>
-          <span className="h-1.5 w-1.5 bg-[#cf4a3a]" />
-        </div>
-        <p className="mt-0.5 text-[10px] leading-snug text-muted">
-          Isolated telemetry &amp; operations.
-        </p>
-      </div>
+      {isCompact && (
+        <button
+          type="button"
+          onClick={() => setCollapsed(false)}
+          className="mx-auto mt-2.5 hidden rounded-md border border-[#1C3528] p-1.5 text-[#91A49A] hover:border-[#00D98B]/50 hover:text-[#00D98B] lg:inline-flex"
+          title="Expand sidebar"
+          aria-label="Expand sidebar"
+        >
+          <PanelLeftOpen className="h-3.5 w-3.5" />
+        </button>
+      )}
 
-      <nav className="mt-3 flex-1 space-y-0.5 overflow-y-auto px-2" aria-label="Primary navigation">
-        {NAV.map((item) => {
-          const active = pathname === item.href;
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              className={`group flex items-center gap-2.5 px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
-                active
-                  ? "border border-[#cf4a3a]/60 bg-[#cf4a3a]/10 text-white"
-                  : "border border-transparent text-muted hover:border-border hover:bg-elevated hover:text-ice"
-              }`}
-            >
-              <Icon className={`h-3.5 w-3.5 ${active ? "text-[#cf4a3a]" : "text-muted group-hover:text-ice"}`} />
-              <span className="flex-1 truncate">{item.label}</span>
-              <span className={`font-mono text-[9px] tabular ${active ? "text-[#cf4a3a]" : "text-muted/50"}`}>
-                [{item.code}]
-              </span>
-              {active && <ChevronRight className="h-3 w-3 text-[#cf4a3a]" />}
-            </Link>
-          );
-        })}
+      {/* Grouped Navigation */}
+      <nav className="mt-2 flex-1 space-y-4 overflow-y-auto px-2 py-2" aria-label="Primary navigation">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.title}>
+            {!isCompact && (
+              <p className="mb-1.5 px-2.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#667D71]">
+                {group.title}
+              </p>
+            )}
+            <div className="space-y-0.5">
+              {group.items.map((item) => {
+                const active = pathname === item.href;
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    title={isCompact ? item.label : undefined}
+                    className={`group flex items-center rounded-md text-xs font-medium transition-colors ${
+                      isCompact ? "justify-center p-2" : "gap-2.5 px-2.5 py-1.5"
+                    } ${
+                      active
+                        ? "border border-[#00D98B]/35 bg-[#00D98B]/10 text-[#00D98B]"
+                        : "border border-transparent text-[#91A49A] hover:bg-[#10251A] hover:text-[#E6F0E9]"
+                    }`}
+                  >
+                    <Icon className={`h-4 w-4 shrink-0 ${active ? "text-[#00D98B]" : "text-[#91A49A] group-hover:text-[#E6F0E9]"}`} />
+                    {!isCompact && <span className="truncate">{item.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
-      <div className="border-t border-border px-4 py-3 font-mono text-[10px]">
-        <div className="flex items-center justify-between text-muted">
-          <span>ENGINE</span>
-          <span className="text-ice">TS v2.0</span>
+      {/* Footer Status */}
+      {!isCompact && (
+        <div className="border-t border-[#1C3528] px-4 py-3 font-mono text-[10px]">
+          <div className="flex items-center justify-between text-[#91A49A]">
+            <span>ENVIRONMENT</span>
+            <span className="text-[#00D98B]">SANDBOX</span>
+          </div>
+          <p className="mt-0.5 text-[9px] text-[#667D71]">Synthetic data · Local SQLite</p>
         </div>
-        <p className="mt-0.5 text-[9px] text-muted/70">SharedEventBus · SQLite</p>
-      </div>
+      )}
     </div>
   );
 
   return (
     <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 border-r border-border bg-surface lg:block">
-        {sidebarContent}
+      {/* Desktop Collapsible Sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 hidden border-r border-[#1C3528] bg-[#091811] transition-[width] duration-200 lg:block ${
+          collapsed ? "w-16" : "w-60"
+        }`}
+      >
+        {sidebarContent(collapsed)}
       </aside>
 
+      {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-void/80" onClick={() => setMobileOpen(false)} />
+          <div className="absolute inset-0 bg-black/75" onClick={() => setMobileOpen(false)} />
           <motion.aside
             initial={{ x: -240 }}
             animate={{ x: 0 }}
             transition={{ duration: 0.16 }}
-            className="relative h-full w-60 border-r border-border bg-surface"
+            className="relative h-full w-60 border-r border-[#1C3528] bg-[#091811]"
           >
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="absolute right-3 top-3.5 rounded p-1 text-muted hover:text-ice"
+              className="absolute right-3 top-3.5 rounded p-1 text-[#91A49A] hover:text-[#E6F0E9]"
               aria-label="Close navigation"
             >
               <X className="h-4 w-4" />
             </button>
-            {sidebarContent}
+            {sidebarContent(false)}
           </motion.aside>
         </div>
       )}
 
-      <div className="lg:pl-60">
-        <header className="sticky top-0 z-30 flex h-12 items-center justify-between gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur-sm md:px-6">
+      {/* Main Content Area */}
+      <div className={`transition-[padding] duration-200 ${collapsed ? "lg:pl-16" : "lg:pl-60"}`}>
+        {/* Top Command Bar */}
+        <header className="sticky top-0 z-30 flex h-13 items-center justify-between gap-3 border-b border-[#1C3528] bg-[#091811]/95 px-4 py-2 backdrop-blur-md md:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded border border-border p-1 text-muted hover:text-ice lg:hidden"
+              className="rounded-md border border-[#1C3528] p-1.5 text-[#91A49A] hover:text-[#E6F0E9] lg:hidden"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-              <Link href="/" className="hidden hover:text-cyan-glow sm:inline">
-                NEXUS
+
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[#91A49A]">
+              <Link href="/" className="hidden hover:text-[#00D98B] sm:inline">
+                LATVERIA OS
               </Link>
               <span className="hidden sm:inline">/</span>
-              <span className="truncate font-semibold text-ice">{activeNav?.label ?? "Console"}</span>
+              <span className="truncate font-semibold text-[#E6F0E9]">{activeNav?.label ?? "Console"}</span>
             </nav>
 
             {globalPosture && (
-              <Link href="/" className="hidden items-center gap-1.5 border-l border-border pl-3 md:inline-flex" title="Overall live security posture">
+              <Link href="/" className="hidden items-center gap-1.5 border-l border-[#1C3528] pl-3 md:inline-flex" title="Overall live security posture">
                 <Badge value={globalPosture.security_posture} label={`POSTURE ${globalPosture.security_posture}`} />
-                <span className="font-mono text-[10px] tabular text-muted">
+                <span className="font-mono text-[10px] tabular text-[#91A49A]">
                   EXP {globalPosture.threat_exposure_score.toFixed(0)}
                 </span>
               </Link>
@@ -239,11 +348,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Global Command Search Trigger */}
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="hidden items-center gap-2 rounded-md border border-[#1C3528] bg-[#06110C] px-2.5 py-1 text-[11px] text-[#91A49A] transition-colors hover:border-[#00D98B]/50 hover:text-[#E6F0E9] md:inline-flex"
+              aria-label="Open command search"
+            >
+              <Search className="h-3.5 w-3.5 text-[#00D98B]" />
+              <span>Search modules...</span>
+              <kbd className="rounded border border-[#1C3528] bg-[#0C1B14] px-1 font-mono text-[9px] text-[#A8B7AE]">
+                Ctrl+K
+              </kbd>
+            </button>
+
             {utcNow && (
-              <span className="hidden font-mono text-[10px] tabular text-muted xl:inline" aria-label="UTC clock">
+              <span className="hidden font-mono text-[10px] tabular text-[#91A49A] xl:inline" aria-label="UTC clock">
                 {utcNow}
               </span>
             )}
+
             <button
               type="button"
               onClick={() => {
@@ -253,8 +377,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }}
               className={`chip cursor-pointer transition ${
                 analystToken
-                  ? "border-emerald-glow/40 bg-emerald-glow/10 text-emerald-glow hover:bg-emerald-glow/20"
-                  : "border-amber-glow/40 bg-amber-glow/10 text-amber-glow hover:bg-amber-glow/20"
+                  ? "border-[#00D98B]/40 bg-[#00D98B]/10 text-[#00D98B]"
+                  : "border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B]"
               }`}
               title="Configure in-memory X-Analyst-Token"
             >
@@ -263,20 +387,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 ? `AUTH: ${analystActor}`
                 : authRequired
                   ? "AUTH: NOT SET"
-                  : "AUTH: LOCAL OPEN"}
+                  : "AUTH: LOCAL"}
             </button>
 
             {simulation && (
-              <Link href="/simulation">
+              <Link href="/simulation" className="hidden sm:inline-flex">
                 <Badge value={simulation.status} label={`SIM ${simulation.status}`} />
               </Link>
             )}
 
             <span className={`chip hidden sm:inline-flex ${ws.cls}`} title={API_CONFIG_ERROR ?? undefined}>
               <span
-                className={`h-1.5 w-1.5 rounded-full bg-current ${
-                  connectionState === "connected" ? "animate-pulse" : ""
-                }`}
+                className={`h-1.5 w-1.5 rounded-full bg-current ${connectionState === "connected" ? "animate-pulse" : ""
+                  }`}
               />
               {ws.text}
               {connectionState === "reconnecting" && reconnectAttempt > 0 ? ` #${reconnectAttempt}` : ""}
@@ -286,11 +409,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setNotifOpen(true)}
               aria-label="Open event notifications"
-              className="relative inline-flex h-7 items-center gap-1 rounded border border-border bg-elevated/60 px-2 font-mono text-[10px] text-ice hover:border-slate-500"
+              className="relative inline-flex h-7 items-center gap-1 rounded-md border border-[#1C3528] bg-[#10251A] px-2 font-mono text-[10px] text-[#E6F0E9] hover:border-[#00D98B]/50"
             >
               <Bell className="h-3.5 w-3.5" />
               {unreadCount > 0 && (
-                <span className="inline-flex min-w-[16px] items-center justify-center rounded bg-rose-glow px-1 text-[9px] font-bold text-void tabular">
+                <span className="inline-flex min-w-[16px] items-center justify-center rounded bg-[#EF4444] px-1 text-[9px] font-bold text-white tabular">
                   {unreadCount}
                 </span>
               )}
@@ -301,7 +424,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={API_DOCS_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="hidden items-center gap-1 text-[10px] font-mono text-muted hover:text-cyan-glow md:inline-flex"
+                className="hidden items-center gap-1 font-mono text-[10px] text-[#91A49A] hover:text-[#00D98B] md:inline-flex"
               >
                 API <ExternalLink className="h-2.5 w-2.5" />
               </a>
@@ -311,12 +434,59 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <main className="mx-auto max-w-[1680px] px-4 py-5 md:px-6">{children}</main>
 
-        <footer className="border-t border-border/60 px-6 py-3 text-center font-mono text-[10px] text-muted/60">
-          NEXUS SENTINEL · Enterprise Cyber Defense Sandbox · All telemetry, assets and responses are synthetic
+        <footer className="border-t border-[#1C3528]/70 px-6 py-3 text-center font-mono text-[10px] text-[#667D71]">
+          NEXUS SENTINEL · LATVERIA TACTICAL OS · Synthetic cyber defense sandbox environment
         </footer>
       </div>
 
-      {/* Persistent Event Notification Center Drawer */}
+      {/* Global Command Search Modal (Ctrl+K) */}
+      <Modal
+        open={searchOpen}
+        title="Command Search"
+        subtitle="Navigate rapidly across NEXUS SENTINEL modules"
+        onClose={() => setSearchOpen(false)}
+      >
+        <div className="space-y-3">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#00D98B]" />
+            <input
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Type a module name (e.g., Threat, Digital Twin, SOAR, Reports)..."
+              className="input pl-8"
+            />
+          </div>
+          <div className="max-h-72 space-y-1 overflow-y-auto">
+            {searchResults.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.href}
+                  type="button"
+                  onClick={() => {
+                    router.push(item.href);
+                    setSearchOpen(false);
+                    setSearchQuery("");
+                  }}
+                  className="flex w-full items-center justify-between rounded-md border border-transparent px-3 py-2 text-left text-xs text-[#E6F0E9] hover:border-[#00D98B]/35 hover:bg-[#10251A]"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon className="h-4 w-4 text-[#00D98B]" />
+                    {item.label}
+                  </span>
+                  <span className="font-mono text-[9px] text-[#91A49A]">{item.group}</span>
+                </button>
+              );
+            })}
+            {searchResults.length === 0 && (
+              <p className="py-6 text-center text-xs text-[#91A49A]">No matching modules found.</p>
+            )}
+          </div>
+        </div>
+      </Modal>
+
+      {/* Event Notification Center Drawer */}
       <Drawer
         open={notifOpen}
         title="Event Notification Center"
@@ -324,17 +494,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         onClose={() => setNotifOpen(false)}
       >
         <div className="space-y-3 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1C3528] pb-2.5">
             <div className="flex gap-1">
               {(["all", "unread", "high"] as const).map((f) => (
                 <button
                   key={f}
                   type="button"
                   onClick={() => setNotifFilter(f)}
-                  className={`rounded border px-2 py-1 font-mono text-[10px] uppercase ${
+                  className={`rounded-md border px-2 py-1 font-mono text-[10px] uppercase ${
                     notifFilter === f
-                      ? "border-cyan-glow/50 bg-cyan-glow/15 text-cyan-glow"
-                      : "border-border bg-elevated/40 text-muted hover:text-ice"
+                      ? "border-[#00D98B]/50 bg-[#00D98B]/15 text-[#00D98B]"
+                      : "border-[#1C3528] bg-[#10251A] text-[#91A49A] hover:text-[#E6F0E9]"
                   }`}
                 >
                   {f}
@@ -345,33 +515,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button type="button" onClick={markAllNotificationsRead} className="btn-ghost px-2 py-1 text-[10px]">
                 <CheckCheck className="h-3 w-3" /> Read all
               </button>
-              <button type="button" onClick={clearNotifications} className="btn-ghost px-2 py-1 text-[10px] text-rose-glow">
+              <button type="button" onClick={clearNotifications} className="btn-ghost px-2 py-1 text-[10px] text-[#EF4444]">
                 <Trash2 className="h-3 w-3" /> Clear
               </button>
             </div>
           </div>
 
           {filteredNotifs.length === 0 ? (
-            <p className="py-10 text-center font-mono text-[11px] text-muted">No persisted notifications in this filter.</p>
+            <p className="py-10 text-center font-mono text-[11px] text-[#91A49A]">No persisted notifications in this filter.</p>
           ) : (
             <div className="space-y-2">
               {filteredNotifs.map((n) => (
                 <div
                   key={n.id}
                   onClick={() => markNotificationRead(n.id)}
-                  className={`cursor-pointer rounded border p-2.5 transition ${
-                    n.read ? "border-border/60 bg-void/40 opacity-75" : "border-cyan-glow/35 bg-elevated/50"
+                  className={`cursor-pointer rounded-md border p-2.5 transition ${
+                    n.read ? "border-[#1C3528]/60 bg-[#06110C] opacity-75" : "border-[#00D98B]/35 bg-[#10251A]"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-1.5">
-                      {!n.read && <span className="h-1.5 w-1.5 rounded-full bg-cyan-glow" />}
-                      <span className="font-semibold text-ice">{n.title}</span>
+                      {!n.read && <span className="h-1.5 w-1.5 rounded-full bg-[#00D98B]" />}
+                      <span className="font-semibold text-[#E6F0E9]">{n.title}</span>
                     </div>
                     <Badge value={n.severity} />
                   </div>
-                  <p className="mt-1 text-[11px] text-muted">{n.detail}</p>
-                  <div className="mt-1.5 flex items-center justify-between font-mono text-[9px] text-muted">
+                  <p className="mt-1 text-[11px] text-[#91A49A]">{n.detail}</p>
+                  <div className="mt-1.5 flex items-center justify-between font-mono text-[9px] text-[#91A49A]">
                     <span>{formatTime(n.timestamp)}</span>
                     {n.href && (
                       <Link
@@ -380,7 +550,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           markNotificationRead(n.id);
                           setNotifOpen(false);
                         }}
-                        className="text-cyan-glow hover:underline"
+                        className="text-[#00D98B] hover:underline"
                       >
                         Inspect →
                       </Link>
@@ -393,6 +563,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </Drawer>
 
+      {/* Analyst Auth Modal */}
       <Modal
         open={authModalOpen}
         title="Analyst Session Authentication"

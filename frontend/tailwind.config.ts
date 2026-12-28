@@ -5,47 +5,52 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        void: "#050505",
-        surface: "#0a0a0a",
-        panel: "#0e0e0e",
-        elevated: "#171717",
-        border: "#262626",
-        muted: "#8a8a8a",
-        ice: "#f0f0f0",
-        tactical: {
-          red: "#cf4a3a",
-          redDim: "#7d2c22",
-          line: "#333333",
-          grid: "#151515",
+        void: "#06110C",
+        surface: "#091811",
+        panel: "#0C1B14",
+        elevated: "#10251A",
+        border: "#1C3528",
+        muted: "#91A49A",
+        ice: "#E6F0E9",
+        latveria: {
+          bg: "#06110C",
+          surface: "#091811",
+          card: "#0C1B14",
+          elevated: "#10251A",
+          emerald: "#00D98B",
+          green: "#00A86B",
+          silver: "#A8B7AE",
+          text: "#E6F0E9",
+          muted: "#91A49A",
         },
         cyan: {
-          glow: "#e5e5e5",
-          dim: "#a3a3a3",
+          glow: "#00D98B",
+          dim: "#00A86B",
         },
         emerald: {
-          glow: "#8aa88e",
+          glow: "#10B981",
         },
         amber: {
-          glow: "#c98b4b",
+          glow: "#F59E0B",
         },
         rose: {
-          glow: "#cf4a3a",
+          glow: "#EF4444",
         },
         violet: {
-          glow: "#a3a3a3",
+          glow: "#A8B7AE",
         },
       },
       fontFamily: {
-        sans: ["var(--font-mono)", "JetBrains Mono", "Cascadia Code", "ui-monospace", "monospace"],
-        mono: ["var(--font-mono)", "JetBrains Mono", "Cascadia Code", "ui-monospace", "monospace"],
+        sans: ["Inter", "Segoe UI", "system-ui", "-apple-system", "sans-serif"],
+        mono: ["JetBrains Mono", "Cascadia Code", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       boxShadow: {
-        glow: "0 0 0 1px rgba(207, 74, 58, 0.35)",
-        card: "none",
+        glow: "0 0 0 1px rgba(0, 217, 139, 0.25)",
+        card: "0 4px 20px -12px rgba(0, 0, 0, 0.7)",
       },
       keyframes: {
         pulseRing: {
-          "0%": { transform: "scale(0.92)", opacity: "0.7" },
+          "0%": { transform: "scale(0.92)", opacity: "0.65" },
           "70%": { transform: "scale(1.55)", opacity: "0" },
           "100%": { transform: "scale(1.55)", opacity: "0" },
         },

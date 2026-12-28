@@ -50,8 +50,8 @@ function RegionalInsetMap({ region }: { region: "usa" | "africa" }) {
           <path
             key={p.k}
             d={p.d}
-            fill="#1f1f1f"
-            stroke="#737373"
+            fill="#102419"
+            stroke="#5e7a69"
             strokeWidth="0.65"
             strokeLinejoin="round"
           />
@@ -59,10 +59,10 @@ function RegionalInsetMap({ region }: { region: "usa" | "africa" }) {
       )}
       {target && (
         <g>
-          <circle cx={target.x} cy={target.y} r="6.5" fill="none" stroke="#cf4a3a" strokeWidth="1" />
-          <circle cx={target.x} cy={target.y} r="1.8" fill="#cf4a3a" />
-          <line x1={target.x - 10} y1={target.y} x2={target.x + 10} y2={target.y} stroke="#cf4a3a" strokeWidth="0.7" />
-          <line x1={target.x} y1={target.y - 10} x2={target.x} y2={target.y + 10} stroke="#cf4a3a" strokeWidth="0.7" />
+          <circle cx={target.x} cy={target.y} r="6.5" fill="none" stroke="#00e676" strokeWidth="1" />
+          <circle cx={target.x} cy={target.y} r="1.8" fill="#00e676" />
+          <line x1={target.x - 10} y1={target.y} x2={target.x + 10} y2={target.y} stroke="#00e676" strokeWidth="0.7" />
+          <line x1={target.x} y1={target.y - 10} x2={target.x} y2={target.y + 10} stroke="#00e676" strokeWidth="0.7" />
         </g>
       )}
     </svg>
@@ -93,9 +93,9 @@ function BlockMeter({ ratio, hot }: { ratio: number; hot?: boolean }) {
             className={`h-2 w-2 border ${
               active
                 ? hot
-                  ? "border-[#cf4a3a] bg-[#cf4a3a]/85"
-                  : "border-[#999999] bg-[#999999]/80"
-                : "border-[#2a2a2a] bg-transparent"
+                  ? "border-[#c92a2a] bg-[#c92a2a]/85"
+                  : "border-[#00e676] bg-[#10b981]/80"
+                : "border-[#24382c] bg-transparent"
             }`}
           />
         );
@@ -218,8 +218,8 @@ export function TacticalBarTimeline({
               interval="preserveStartEnd"
             />
             <Tooltip {...TOOLTIP_STYLE} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
-            <Bar dataKey="events" name="Events" fill="#4a4a4a" radius={[0, 0, 0, 0]} />
-            <Bar dataKey="detections" name="Detections" fill="#cf4a3a" radius={[0, 0, 0, 0]} />
+            <Bar dataKey="events" name="Events" fill="#2a4a38" radius={[0, 0, 0, 0]} />
+            <Bar dataKey="detections" name="Detections" fill="#00e676" radius={[0, 0, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -245,17 +245,17 @@ export function TargetOperationCallout({
   return (
     <Link
       href={href}
-      className={`group block max-w-[235px] border border-[#2a2a2a] bg-[#0a0a0a]/90 p-2.5 transition-colors hover:border-[#cf4a3a]/70 ${
+      className={`group block max-w-[235px] border border-[#2f4538] bg-[#07120c]/92 p-2.5 transition-colors hover:border-[#00e676]/70 ${
         align === "right" ? "ml-auto text-right" : ""
       }`}
     >
-      <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#b8b8b8]">{kicker}</p>
+      <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#b8c4bc]">{kicker}</p>
       {region && (
         <div className={`mt-1.5 flex ${align === "right" ? "justify-end" : "justify-start"}`}>
           <RegionalInsetMap region={region} />
         </div>
       )}
-      <p className="mt-0.5 truncate font-mono text-xs font-bold uppercase tracking-[0.06em] text-[#cf4a3a]">
+      <p className="mt-0.5 truncate font-mono text-xs font-bold uppercase tracking-[0.06em] text-[#00e676]">
         {title}
       </p>
       <p className="mt-1 line-clamp-3 font-mono text-[10px] leading-relaxed text-[#b3b3b3]">

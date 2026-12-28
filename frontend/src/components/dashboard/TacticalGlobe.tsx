@@ -101,10 +101,11 @@ export function TacticalGlobe({ markers }: { markers: TacticalGlobeMarker[] }) {
     stateRef.current = { rotation, scale };
   }, [rotation, scale]);
 
-  // Single 60fps loop driving both smooth auto-rotation and eased click-to-zoom transitions
+  // Low-overhead loop: ~18fps during slow idle orbit (3x less CPU), instant 60fps during drag/zoom
   useEffect(() => {
     let raf = 0;
     let lastTs = performance.now();
+    let lastOrbitCommit = 0;
     const degPerSecond = 12;
 
     const tick = (now: number) => {
@@ -123,8 +124,15 @@ export function TacticalGlobe({ markers }: { markers: TacticalGlobeMarker[] }) {
         if (t >= 1) {
           anim.active = false;
         }
-      } else if (idleRef.current && !draggingRef.current.active && stateRef.current.scale <= BASE_R + 1) {
-        setRotation(([lon, lat]) => [(lon + (degPerSecond * dt) / 1000) % 360, lat]);
+      } else if (
+        idleRef.current &&
+        !draggingRef.current.active &&
+        stateRef.current.scale <= BASE_R + 1 &&
+        now - lastOrbitCommit >= 55
+      ) {
+        const stepDt = lastOrbitCommit === 0 ? dt : Math.min(120, now - lastOrbitCommit);
+        lastOrbitCommit = now;
+        setRotation(([lon, lat]) => [(lon + (degPerSecond * stepDt) / 1000) % 360, lat]);
       }
 
       raf = requestAnimationFrame(tick);
@@ -335,10 +343,10 @@ export function TacticalGlobe({ markers }: { markers: TacticalGlobeMarker[] }) {
           </g>
 
           {/* Obsidian sphere base */}
-          <circle cx={CX} cy={CY} r={scale} fill="#080808" stroke="#858585" strokeWidth="1.15" />
+          <circle cx={CX} cy={CY} r={scale} fill="#050c08" stroke="#9aa6a0" strokeWidth="1.15" />
 
           {/* Graticule wireframe lines */}
-          <path d={graticulePath} fill="none" stroke="#363636" strokeWidth={isZoomed ? 0.55 : 0.65} />
+          <path d={graticulePath} fill="none" stroke="#1f3b2c" strokeWidth={isZoomed ? 0.55 : 0.65} />
 
           {/* Real Natural Earth countries & coastlines */}
           <g>
@@ -347,8 +355,8 @@ export function TacticalGlobe({ markers }: { markers: TacticalGlobeMarker[] }) {
                 <path
                   key={c.key}
                   d={c.d}
-                  fill="#1f1f1f"
-                  stroke={isZoomed ? "#949494" : "#7a7a7a"}
+                  fill="#0f2117"
+                  stroke={isZoomed ? "#9ab8a3" : "#5e7a69"}
                   strokeWidth={isZoomed ? 0.7 : 0.52}
                   strokeLinejoin="round"
                 />
@@ -357,21 +365,21 @@ export function TacticalGlobe({ markers }: { markers: TacticalGlobeMarker[] }) {
           </g>
 
           {/* Crisp outer rim highlight */}
-          <circle cx={CX} cy={CY} r={scale} fill="none" stroke="#8a8a8a" strokeWidth="1.05" />
+          <circle cx={CX} cy={CY} r={scale} fill="none" stroke="#9aa6a0" strokeWidth="1.05" />
 
           {/* Focused crosshair reticle at exact clicked coordinates when zoomed */}
           {zoomFocus && (
             <g className="pointer-events-none">
-              <circle cx={CX} cy={CY} r="14" fill="none" stroke="#cf4a3a" strokeWidth="1" opacity="0.85" />
-              <circle cx={CX} cy={CY} r="2.2" fill="#cf4a3a" />
-              <line x1={CX - 22} y1={CY} x2={CX - 8} y2={CY} stroke="#cf4a3a" strokeWidth="0.85" />
-              <line x1={CX + 8} y1={CY} x2={CX + 22} y2={CY} stroke="#cf4a3a" strokeWidth="0.85" />
-              <line x1={CX} y1={CY - 22} x2={CX} y2={CY - 8} stroke="#cf4a3a" strokeWidth="0.85" />
-              <line x1={CX} y1={CY + 8} x2={CX} y2={CY + 22} stroke="#cf4a3a" strokeWidth="0.85" />
+              <circle cx={CX} cy={CY} r="14" fill="none" stroke="#00e676" strokeWidth="1" opacity="0.85" />
+              <circle cx={CX} cy={CY} r="2.2" fill="#00e676" />
+              <line x1={CX - 22} y1={CY} x2={CX - 8} y2={CY} stroke="#00e676" strokeWidth="0.85" />
+              <line x1={CX + 8} y1={CY} x2={CX + 22} y2={CY} stroke="#00e676" strokeWidth="0.85" />
+              <line x1={CX} y1={CY - 22} x2={CX} y2={CY - 8} stroke="#00e676" strokeWidth="0.85" />
+              <line x1={CX} y1={CY + 8} x2={CX} y2={CY + 22} stroke="#00e676" strokeWidth="0.85" />
             </g>
           )}
 
-          {/* Active live threat markers (terracotta dots / pulsing radar rings) */}
+          {/* Active live threat markers (crimson strictly for critical/high, emerald for normal) */}
           {projectedMarkers.map((m) => {
             if (m.x === null || m.y === null) return null;
             const isHot = m.severity === "CRITICAL" || m.severity === "HIGH";
@@ -381,8 +389,8 @@ export function TacticalGlobe({ markers }: { markers: TacticalGlobeMarker[] }) {
                   cx={m.x}
                   cy={m.y}
                   r={isHot ? (isZoomed ? 4.4 : 3.2) : isZoomed ? 2.8 : 2.1}
-                  fill={isHot ? "#cf4a3a" : "#d4d4d4"}
-                  opacity={isHot ? 0.95 : 0.78}
+                  fill={isHot ? "#c92a2a" : "#00e676"}
+                  opacity={isHot ? 0.95 : 0.82}
                 />
                 {isHot && (
                   <circle
@@ -390,7 +398,7 @@ export function TacticalGlobe({ markers }: { markers: TacticalGlobeMarker[] }) {
                     cy={m.y}
                     r="6.2"
                     fill="none"
-                    stroke="#cf4a3a"
+                    stroke="#c92a2a"
                     strokeWidth="0.75"
                     opacity="0.65"
                   >
@@ -411,7 +419,7 @@ export function TacticalGlobe({ markers }: { markers: TacticalGlobeMarker[] }) {
                 stroke="#9a9a9a"
                 strokeWidth="0.9"
               />
-              <circle cx={CX - 235} cy={CY - 122} r="2.6" fill="#cf4a3a" />
+              <circle cx={CX - 235} cy={CY - 122} r="2.6" fill="#00e676" />
             </g>
           )}
 
@@ -423,7 +431,7 @@ export function TacticalGlobe({ markers }: { markers: TacticalGlobeMarker[] }) {
                 stroke="#9a9a9a"
                 strokeWidth="0.9"
               />
-              <circle cx={CX + 235} cy={CY + 116} r="2.6" fill="#cf4a3a" />
+              <circle cx={CX + 235} cy={CY + 116} r="2.6" fill="#00e676" />
             </g>
           )}
 
@@ -433,7 +441,7 @@ export function TacticalGlobe({ markers }: { markers: TacticalGlobeMarker[] }) {
               <path
                 d={`M ${CX - scale * 1.38} ${CY} A ${scale * 1.38} ${scale * 0.44} 0 0 0 ${CX + scale * 1.38} ${CY}`}
                 fill="none"
-                stroke="#808080"
+                stroke="#10b981"
                 strokeWidth="0.95"
                 strokeDasharray="4 6"
               >
