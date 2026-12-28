@@ -369,6 +369,7 @@ export default function CommandCenterPage() {
                   title={primaryTarget.code}
                   detail={`${primaryTarget.name} (${primaryTarget.zone}) status is ${primaryTarget.status} with risk ${primaryTarget.risk_score.toFixed(1)} and ${primaryTarget.open_incidents} open incident(s).`}
                   href={`/network?search=${encodeURIComponent(primaryTarget.code)}`}
+                  region="usa"
                 />
               ) : (
                 <TargetOperationCallout
@@ -376,6 +377,7 @@ export default function CommandCenterPage() {
                   title="NOMINAL"
                   detail={`All ${data.total_nodes} monitored sandbox assets are currently within nominal thresholds.`}
                   href="/network"
+                  region="usa"
                 />
               )}
             </div>
@@ -391,6 +393,8 @@ export default function CommandCenterPage() {
                   title={secondaryTarget.code}
                   detail={`${secondaryTarget.summary} (${secondaryTarget.severity}).`}
                   href={secondaryTarget.actionHref}
+                  region="africa"
+                  align="right"
                 />
               ) : (
                 <TargetOperationCallout
@@ -398,6 +402,8 @@ export default function CommandCenterPage() {
                   title="STANDBY"
                   detail="No active incident vector in the selected window."
                   href="/simulation"
+                  region="africa"
+                  align="right"
                 />
               )}
             </div>

@@ -30,6 +30,7 @@ import { motion } from "framer-motion";
 import { useSentinel } from "@/contexts/SentinelContext";
 import { API_CONFIG_ERROR, API_DOCS_URL } from "@/services/api";
 import { Badge, Drawer, Modal, ToastContainer, formatTime } from "@/components/ui";
+import { AirCommandWidget } from "@/air-command/AirCommandWidget";
 
 const NAV = [
   { href: "/", label: "Command Center", icon: LayoutDashboard, code: "01" },
@@ -446,6 +447,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </Modal>
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      <AirCommandWidget />
     </div>
   );
 }

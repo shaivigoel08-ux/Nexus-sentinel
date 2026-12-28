@@ -1,8 +1,73 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import Link from "next/link";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
+import { geoMercator, geoPath } from "d3-geo";
+import { feature } from "topojson-client";
+import type { Topology, GeometryCollection } from "topojson-specification";
+import type { FeatureCollection, Geometry } from "geojson";
+import worldAtlas from "world-atlas/countries-110m.json";
+
+const worldTopo = worldAtlas as unknown as Topology<{ countries: GeometryCollection }>;
+const countriesFc: FeatureCollection<Geometry> = feature(worldTopo, worldTopo.objects.countries);
+
+// Numeric ISO country codes for crisp regional inset outlines
+const AFRICA_CODES = new Set([
+  "012", "024", "204", "072", "854", "108", "120", "140", "148", "178",
+  "180", "384", "262", "818", "226", "232", "231", "748", "266", "270",
+  "288", "324", "624", "404", "426", "430", "434", "450", "454", "466",
+  "478", "504", "508", "516", "562", "566", "646", "686", "694", "706",
+  "710", "728", "729", "834", "768", "788", "800", "894", "716", "732",
+]);
+
+function RegionalInsetMap({ region }: { region: "usa" | "africa" }) {
+  const { paths, target } = useMemo(() => {
+    const features =
+      region === "usa"
+        ? countriesFc.features.filter((f) => String(f.id) === "840")
+        : countriesFc.features.filter((f) => AFRICA_CODES.has(String(f.id)));
+    const collection: FeatureCollection<Geometry> = { type: "FeatureCollection", features };
+    const proj =
+      region === "usa"
+        ? geoMercator().fitExtent([[6, 6], [154, 78]], collection)
+        : geoMercator().fitExtent([[18, 4], [122, 92]], collection);
+    const pg = geoPath(proj);
+    const targetLonLat: [number, number] = region === "usa" ? [-105, 39] : [18, 2];
+    const tp = proj(targetLonLat);
+    return {
+      paths: features.map((f, idx) => ({ k: String(f.id ?? idx), d: pg(f) ?? "" })),
+      target: tp ? { x: tp[0], y: tp[1] } : null,
+    };
+  }, [region]);
+
+  const vb = region === "usa" ? "0 0 160 84" : "0 0 140 96";
+
+  return (
+    <svg viewBox={vb} className="mb-2 h-[72px] w-full max-w-[165px]" aria-hidden="true">
+      {paths.map((p) =>
+        p.d ? (
+          <path
+            key={p.k}
+            d={p.d}
+            fill="#1f1f1f"
+            stroke="#737373"
+            strokeWidth="0.65"
+            strokeLinejoin="round"
+          />
+        ) : null,
+      )}
+      {target && (
+        <g>
+          <circle cx={target.x} cy={target.y} r="6.5" fill="none" stroke="#cf4a3a" strokeWidth="1" />
+          <circle cx={target.x} cy={target.y} r="1.8" fill="#cf4a3a" />
+          <line x1={target.x - 10} y1={target.y} x2={target.x + 10} y2={target.y} stroke="#cf4a3a" strokeWidth="0.7" />
+          <line x1={target.x} y1={target.y - 10} x2={target.x} y2={target.y + 10} stroke="#cf4a3a" strokeWidth="0.7" />
+        </g>
+      )}
+    </svg>
+  );
+}
 
 const TOOLTIP_STYLE = {
   contentStyle: {
@@ -167,19 +232,30 @@ export function TargetOperationCallout({
   title,
   detail,
   href,
+  region,
+  align = "left",
 }: {
   kicker: string;
   title: string;
   detail: string;
   href: string;
+  region?: "usa" | "africa";
+  align?: "left" | "right";
 }) {
   return (
     <Link
       href={href}
-      className="group block max-w-[235px] border border-[#2a2a2a] bg-[#0a0a0a]/90 p-2.5 transition-colors hover:border-[#cf4a3a]/70"
+      className={`group block max-w-[235px] border border-[#2a2a2a] bg-[#0a0a0a]/90 p-2.5 transition-colors hover:border-[#cf4a3a]/70 ${
+        align === "right" ? "ml-auto text-right" : ""
+      }`}
     >
-      <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#9a9a9a]">{kicker}</p>
-      <p className="mt-1 truncate font-mono text-xs font-bold uppercase tracking-[0.06em] text-[#cf4a3a]">
+      <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#b8b8b8]">{kicker}</p>
+      {region && (
+        <div className={`mt-1.5 flex ${align === "right" ? "justify-end" : "justify-start"}`}>
+          <RegionalInsetMap region={region} />
+        </div>
+      )}
+      <p className="mt-0.5 truncate font-mono text-xs font-bold uppercase tracking-[0.06em] text-[#cf4a3a]">
         {title}
       </p>
       <p className="mt-1 line-clamp-3 font-mono text-[10px] leading-relaxed text-[#b3b3b3]">
