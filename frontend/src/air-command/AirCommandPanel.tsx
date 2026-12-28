@@ -16,15 +16,17 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { AirCommandGestureEngine, normalizeHandVector } from "./gestureEngine";
-import { AdaptiveDiagnosticsMonitor, sampleFrameBrightness } from "./diagnostics";
+import { AirCommandGestureEngine, computeHandBBox, normalizeHandVector } from "./gestureEngine";
+import { AdaptiveDiagnosticsMonitor, sampleFrameStats } from "./diagnostics";
+import { HandLandmarkSmoother } from "./oneEuroFilter";
+import { assessHandFraming, drawMechanicalHandArmour } from "./armourRenderer";
 import { createProfile, loadProfiles, saveProfiles } from "./profiles";
 import {
   drawHandSkeleton,
   HolographicCursorOverlay,
   type OverlayRuntimeState,
 } from "./HandOverlay";
-import { CalibrationWizard } from "./CalibrationWizard";
+import { HolographicCalibrationExperience } from "./HolographicCalibrationExperience";
 import {
   AIR_COMMAND_MODULES,
   DEFAULT_AIR_SETTINGS,
@@ -32,6 +34,7 @@ import {
   PRESET_CONFIGS,
   type AdaptiveAlert,
   type AirCommandSettings,
+  type ArmourMode,
   type CalibrationResult,
   type CameraStatus,
   type DiagnosticSnapshot,
@@ -112,7 +115,11 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
 
   const engineRef = useRef(new AirCommandGestureEngine());
   const diagRef = useRef(new AdaptiveDiagnosticsMonitor());
+  const smootherRef = useRef(new HandLandmarkSmoother());
   const lastTrackedRef = useRef<TrackedHand[]>([]);
+  const cameraBlockedRef = useRef<boolean>(false);
+  const [cameraBlocked, setCameraBlocked] = useState<boolean>(false);
+  const [framingMessage, setFramingMessage] = useState<string>("");
   const rafRef = useRef<number>(0);
   const lastVideoTimeRef = useRef<number>(-1);
   const fpsWindowRef = useRef<{ frames: number; start: number }>({ frames: 0, start: 0 });
@@ -350,6 +357,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
     }
     engineRef.current.reset();
     diagRef.current.reset();
+    smootherRef.current.reset();
     lastTrackedRef.current = [];
     overlayRuntimeRef.current.cursor = null;
     overlayRuntimeRef.current.pinchActive = false;
@@ -420,18 +428,18 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
             baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
             runningMode: "VIDEO",
             numHands: 2,
-            minHandDetectionConfidence: 0.55,
-            minHandPresenceConfidence: 0.5,
-            minTrackingConfidence: 0.5,
+            minHandDetectionConfidence: 0.78,
+            minHandPresenceConfidence: 0.78,
+            minTrackingConfidence: 0.72,
           });
         } catch {
           landmarker = await vision.HandLandmarker.createFromOptions(fileset, {
             baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
             runningMode: "VIDEO",
             numHands: 2,
-            minHandDetectionConfidence: 0.55,
-            minHandPresenceConfidence: 0.5,
-            minTrackingConfidence: 0.5,
+            minHandDetectionConfidence: 0.78,
+            minHandPresenceConfidence: 0.78,
+            minTrackingConfidence: 0.72,
           });
         }
 
@@ -441,6 +449,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
 
         let lastUiUpdate = 0;
         let lastDiagUpdate = 0;
+        let lastInferenceAt = 0;
         let lastFps = 0;
 
         const loop = (now: number) => {
@@ -448,7 +457,13 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
           const lm = landmarkerRef.current;
           if (!video || !lm || !streamRef.current) return;
 
-          if (video.readyState >= 2 && video.currentTime !== lastVideoTimeRef.current) {
+          // Cap inference to ~24fps (40ms gap) so the UI & dashboard stay silky responsive
+          if (
+            video.readyState >= 2 &&
+            video.currentTime !== lastVideoTimeRef.current &&
+            now - lastInferenceAt >= 40
+          ) {
+            lastInferenceAt = now;
             lastVideoTimeRef.current = video.currentTime;
             const t0 = performance.now();
             const result = lm.detectForVideo(video, now);
@@ -456,18 +471,59 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
 
             const rawHands = (result.landmarks ?? []) as HandLandmark[][];
             const handedList = result.handednesses ?? [];
-            const tracked: TrackedHand[] = rawHands.map((landmarks, idx) => {
-              const cat = handedList[idx]?.[0];
-              const name = cat?.categoryName === "Left" ? "Left" : cat?.categoryName === "Right" ? "Right" : "Unknown";
-              return { landmarks, handedness: name, score: cat?.score ?? 0.9 };
-            });
+
+            // Check frame contrast periodically (with strict hysteresis so shutter icons never leak through)
+            let stats = { brightness: 128, contrastStd: 40, isLikelyBlocked: cameraBlockedRef.current };
+            const shouldCheckDiag = brightnessCanvasRef.current && now - lastDiagUpdate > 650;
+            if (shouldCheckDiag && brightnessCanvasRef.current) {
+              stats = sampleFrameStats(video, brightnessCanvasRef.current);
+              cameraBlockedRef.current = stats.isLikelyBlocked;
+            }
+
+            // Reject phantom detections on flat privacy shutters or tiny non-hand icons
+            const rawFiltered: TrackedHand[] = cameraBlockedRef.current
+              ? []
+              : rawHands
+                  .map((landmarks, idx) => {
+                    const cat = handedList[idx]?.[0];
+                    const name: TrackedHand["handedness"] =
+                      cat?.categoryName === "Left"
+                        ? "Left"
+                        : cat?.categoryName === "Right"
+                          ? "Right"
+                          : "Unknown";
+                    return { landmarks, handedness: name, score: cat?.score ?? 0 };
+                  })
+                  .filter((h) => {
+                    if (h.landmarks.length < 21 || h.score < 0.78) return false;
+                    const box = computeHandBBox(h.landmarks);
+                    const w = box.xMax - box.xMin;
+                    const bh = box.yMax - box.yMin;
+                    return w >= 0.08 && bh >= 0.08 && w * bh >= 0.012;
+                  });
+
+            // Smooth landmarks independently per Left/Right hand using One Euro Filter
+            const tracked = smootherRef.current.smooth(rawFiltered, now);
             lastTrackedRef.current = tracked;
 
             const canvas = previewCanvasRef.current;
             if (canvas) {
               const ctx = canvas.getContext("2d");
               if (ctx) {
-                drawHandSkeleton(ctx, tracked, canvas.width, canvas.height, settingsRef.current.mirrorCamera, true);
+                if (settingsRef.current.armourEnabled) {
+                  drawMechanicalHandArmour(
+                    ctx,
+                    tracked,
+                    canvas.width,
+                    canvas.height,
+                    settingsRef.current.mirrorCamera,
+                    settingsRef.current.armourMode,
+                    1,
+                    now,
+                  );
+                } else {
+                  drawHandSkeleton(ctx, tracked, canvas.width, canvas.height, settingsRef.current.mirrorCamera, true);
+                }
               }
             }
 
@@ -511,14 +567,19 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
               setConfidence(frame.confidence);
               setCursorCoords(frame.cursor);
               setSpatialMode(frame.spatialModeActive);
+              if (tracked[0]) {
+                setFramingMessage(assessHandFraming(tracked[0].landmarks).message);
+              } else {
+                setFramingMessage("");
+              }
             }
 
-            if (now - lastDiagUpdate > 1200 && brightnessCanvasRef.current) {
+            if (shouldCheckDiag) {
               lastDiagUpdate = now;
-              const brightness = sampleFrameBrightness(video, brightnessCanvasRef.current);
+              setCameraBlocked(stats.isLikelyBlocked);
               const res = video.videoWidth ? `${video.videoWidth}×${video.videoHeight}` : "";
               const ev = diagRef.current.evaluate({
-                brightness,
+                brightness: stats.brightness,
                 fps: lastFps,
                 inferenceMs,
                 resolution: res,
@@ -526,7 +587,18 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                 autoRecalibrate: settingsRef.current.autoRecalibrate,
               });
               setDiagnostics(ev.snapshot);
-              if (ev.alert) setAdaptiveAlert(ev.alert);
+              if (stats.isLikelyBlocked) {
+                setAdaptiveAlert({
+                  id: `blocked-${Date.now()}`,
+                  code: "hand_out_of_frame",
+                  message: "Camera lens appears covered or privacy shutter is active.",
+                  recommendation: "Open your webcam privacy shutter/switch so a real hand is visible.",
+                  autoAdjusted: false,
+                  timestamp: Date.now(),
+                });
+              } else if (ev.alert) {
+                setAdaptiveAlert(ev.alert);
+              }
               if (ev.suggestedSmoothingDelta !== 0) {
                 const nextSmooth = Math.max(
                   0.14,
@@ -669,10 +741,10 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
 
   const statusTone =
     cameraStatus === "active"
-      ? "text-[#00ff88] border-[#00ff88]/50 bg-[#00ff88]/10"
+      ? "text-[#00e676] border-[#00e676]/50 bg-[#00e676]/10"
       : cameraStatus === "denied" || cameraStatus === "error" || cameraStatus === "disconnected"
-        ? "text-[#fb7185] border-[#fb7185]/50 bg-[#fb7185]/10"
-        : "text-[#00e5ff] border-[#00e5ff]/40 bg-[#00e5ff]/10";
+        ? "text-[#c92a2a] border-[#c92a2a]/50 bg-[#c92a2a]/10"
+        : "text-[#10b981] border-[#10b981]/40 bg-[#10b981]/10";
 
   const TABS: Array<{ id: HudTab; label: string }> = [
     { id: "overview", label: "Over" },
@@ -688,9 +760,14 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
     <>
       <HolographicCursorOverlay runtimeRef={overlayRuntimeRef} active={cameraStatus === "active"} toast={toast} />
 
-      <CalibrationWizard
+      <HolographicCalibrationExperience
         open={wizardOpen}
         onClose={() => setWizardOpen(false)}
+        cameraStatus={cameraStatus}
+        cameraBlocked={cameraBlocked}
+        onStartCamera={() => startCamera()}
+        videoRef={videoRef}
+        trackedHandsRef={lastTrackedRef}
         diagnostics={diagnostics}
         currentGesture={gesture}
         confidence={confidence}
@@ -702,29 +779,29 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
 
       <section
         style={panelStyle}
-        className="fixed z-[85] flex flex-col overflow-hidden border border-[#00e5ff]/45 bg-[#05080a]/96 font-mono text-[#e2e8f0] backdrop-blur-md shadow-[0_0_32px_rgba(0,229,255,0.16)]"
+        className="fixed z-[85] flex flex-col overflow-hidden border border-[#10b981]/45 bg-[#050b07]/96 font-mono text-[#e2e8f0] backdrop-blur-md shadow-[0_0_32px_rgba(16,185,129,0.16)]"
         aria-label="NEXUS Gesture Control Center"
       >
         {/* Header */}
         <div
           onPointerDown={startDrag}
-          className="flex cursor-move items-center justify-between gap-2 border-b border-[#183038] bg-[#081014] px-3 py-2 select-none"
+          className="flex cursor-move items-center justify-between gap-2 border-b border-[#26382d] bg-[#07120c] px-3 py-2 select-none"
         >
           <div className="flex min-w-0 items-center gap-2">
             <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-[#4f7c8a]" />
-            <Hand className="h-3.5 w-3.5 shrink-0 text-[#00ff88]" />
-            <span className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-white">
-              NEXUS GESTURE ENGINE
+            <Hand className="h-3.5 w-3.5 shrink-0 text-[#00e676]" />
+            <span className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-[#e4ece7]">
+              DOOM // GAUNTLET ENGINE
             </span>
           </div>
           <div className="flex items-center gap-1">
-            <button type="button" onClick={() => setMinimized((v) => !v)} className="border border-[#1f3b45] p-1 text-[#94a3b8] hover:border-[#00e5ff] hover:text-white" title="Minimize">
+            <button type="button" onClick={() => setMinimized((v) => !v)} className="border border-[#2e4538] p-1 text-[#94a3b8] hover:border-[#10b981] hover:text-white" title="Minimize">
               <Minimize2 className="h-3 w-3" />
             </button>
-            <button type="button" onClick={() => { setMinimized(false); setExpanded((v) => !v); }} className="border border-[#1f3b45] p-1 text-[#94a3b8] hover:border-[#00e5ff] hover:text-white" title="Expand">
+            <button type="button" onClick={() => { setMinimized(false); setExpanded((v) => !v); }} className="border border-[#2e4538] p-1 text-[#94a3b8] hover:border-[#10b981] hover:text-white" title="Expand">
               <Maximize2 className="h-3 w-3" />
             </button>
-            <button type="button" onClick={() => { stopCamera(); onClose(); }} className="border border-[#1f3b45] p-1 text-[#94a3b8] hover:border-[#fb7185] hover:text-[#fb7185]" aria-label="Close Air Command">
+            <button type="button" onClick={() => { stopCamera(); onClose(); }} className="border border-[#2e4538] p-1 text-[#94a3b8] hover:border-[#c92a2a] hover:text-[#c92a2a]" aria-label="Close Air Command">
               <X className="h-3 w-3" />
             </button>
           </div>
@@ -736,8 +813,8 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
             <span className={`h-1.5 w-1.5 rounded-full bg-current ${cameraStatus === "active" ? "animate-pulse" : ""}`} />
             {cameraStatus.replace("_", " ")}
           </span>
-          <span className="text-[#94a3b8]">FPS <strong className="text-[#00e5ff]">{diagnostics.fps}</strong></span>
-          <span className={handCount > 0 ? "text-[#00ff88]" : "text-[#64748b]"}>
+          <span className="text-[#94a3b8]">FPS <strong className="text-[#10b981]">{diagnostics.fps}</strong></span>
+          <span className={handCount > 0 ? "text-[#00e676]" : "text-[#64748b]"}>
             {handCount}H · {spatialMode ? "SPATIAL" : settings.interactionMode.toUpperCase()}
           </span>
         </div>
@@ -745,7 +822,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
         {!minimized && (
           <>
             {/* Navigation Tabs */}
-            <div className="grid grid-cols-7 border-b border-[#183038] bg-[#060b0e] text-[9px]">
+            <div className="grid grid-cols-7 border-b border-[#26382d] bg-[#060b0e] text-[9px]">
               {TABS.map((t) => (
                 <button
                   key={t.id}
@@ -753,7 +830,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                   onClick={() => setActiveTab(t.id)}
                   className={`py-1.5 font-semibold uppercase tracking-wider transition-colors ${
                     activeTab === t.id
-                      ? "border-b-2 border-[#00ff88] bg-[#0a1a1d] text-[#00ff88]"
+                      ? "border-b-2 border-[#00e676] bg-[#0a1a1d] text-[#00e676]"
                       : "text-[#7a9299] hover:text-white"
                   }`}
                 >
@@ -765,27 +842,32 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
             {/* Body */}
             <div className="flex-1 space-y-2.5 overflow-y-auto p-3 text-[10px]">
               {/* Always-mounted hidden/visible video element so switching tabs never drops the camera stream */}
-              <div className={activeTab === "overview" || activeTab === "camera" ? "relative aspect-[4/3] w-full overflow-hidden border border-[#1d3942] bg-[#020506]" : "sr-only"}>
+              <div className={activeTab === "overview" || activeTab === "camera" ? "relative aspect-[4/3] w-full overflow-hidden border border-[#2b4034] bg-[#020506]" : "sr-only"}>
                 <video ref={videoRef} playsInline muted className={`h-full w-full object-cover ${settings.mirrorCamera ? "-scale-x-100" : ""}`} />
                 <canvas ref={previewCanvasRef} width={640} height={480} className="pointer-events-none absolute inset-0 h-full w-full" />
-                {cameraStatus !== "active" && (
+                {cameraStatus === "active" && cameraBlocked && (
+                <div className="pointer-events-none absolute inset-x-2 bottom-2 border border-[#fbbf24]/70 bg-black/85 px-2 py-1 text-center text-[9px] text-[#fde68a]">
+                  Privacy shutter / covered lens detected — tracking suppressed
+                </div>
+              )}
+              {cameraStatus !== "active" && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#030709]/92 px-3 text-center">
-                    <Camera className="mb-1.5 h-6 w-6 text-[#00e5ff]/75" />
+                    <Camera className="mb-1.5 h-6 w-6 text-[#10b981]/75" />
                     <p className="text-[10px] font-semibold uppercase text-white">
                       {cameraStatus === "requesting" ? "Requesting permission..." : cameraStatus === "initializing_model" ? "Loading MediaPipe model..." : cameraStatus === "denied" ? "Permission denied" : "Camera inactive"}
                     </p>
-                    {cameraError && <p className="mt-1 text-[9px] text-[#fb7185]">{cameraError}</p>}
+                    {cameraError && <p className="mt-1 text-[9px] text-[#c92a2a]">{cameraError}</p>}
                     <p className="mt-1.5 flex items-center gap-1 text-[8px] text-[#64748b]">
-                      <ShieldCheck className="h-3 w-3 text-[#00ff88]" /> Local processing only · Never uploaded
+                      <ShieldCheck className="h-3 w-3 text-[#00e676]" /> Local processing only · Never uploaded
                     </p>
                   </div>
                 )}
               </div>
 
               {adaptiveAlert && (
-                <div className="flex items-start justify-between gap-2 border border-[#facc15]/50 bg-[#facc15]/10 p-2 text-[9px]">
+                <div className="flex items-start justify-between gap-2 border border-[#9ab8a3]/50 bg-[#9ab8a3]/10 p-2 text-[9px]">
                   <div>
-                    <p className="font-semibold text-[#facc15]">{adaptiveAlert.message}</p>
+                    <p className="font-semibold text-[#9ab8a3]">{adaptiveAlert.message}</p>
                     <p className="text-[#cbd5e1]">{adaptiveAlert.recommendation}</p>
                   </div>
                   <button type="button" onClick={() => setAdaptiveAlert(null)} className="text-[#94a3b8] hover:text-white">×</button>
@@ -796,30 +878,63 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
               {activeTab === "overview" && (
                 <>
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="border border-[#1a2f36] bg-[#080f12] p-2">
+                    <div className="border border-[#1a2f36] bg-[#08140d] p-2">
                       <span className="text-[8px] uppercase text-[#64748b]">Active Gesture</span>
-                      <p className="mt-0.5 truncate font-bold text-[#00ff88]">{GESTURE_LABELS[gesture].name}</p>
+                      <p className="mt-0.5 truncate font-bold text-[#00e676]">{GESTURE_LABELS[gesture].name}</p>
                       <p className="truncate text-[9px] text-[#94a3b8]">{Math.round(confidence * 100)}% conf · {navActive ? "ON" : "PAUSED"}</p>
                     </div>
-                    <div className="border border-[#1a2f36] bg-[#080f12] p-2">
+                    <div className="border border-[#1a2f36] bg-[#08140d] p-2">
                       <span className="text-[8px] uppercase text-[#64748b]">Module / Cursor</span>
-                      <p className="mt-0.5 truncate font-bold text-[#00e5ff]">{activeModule.label}</p>
+                      <p className="mt-0.5 truncate font-bold text-[#10b981]">{activeModule.label}</p>
                       <p className="text-[9px] text-[#94a3b8]">
                         {cursorCoords ? `${Math.round(cursorCoords.x * 100)}%, ${Math.round(cursorCoords.y * 100)}%` : "Standby"}
                       </p>
                     </div>
                   </div>
+                  <div className="flex items-center justify-between gap-1.5 border border-[#24382c] bg-[#08130c] p-1.5">
+                    <span className="text-[8px] font-bold uppercase text-[#8fa196]">Gauntlet Mode</span>
+                    <div className="flex items-center gap-1">
+                      {(["holographic", "mechanical", "combat_hud"] as ArmourMode[]).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => updateSettings({ armourEnabled: true, armourMode: m })}
+                          className={`border px-1.5 py-0.5 text-[8px] font-bold uppercase ${
+                            settings.armourEnabled && settings.armourMode === m
+                              ? "border-[#00e676] bg-[#163122] text-[#00e676]"
+                              : "border-[#2a3f32] bg-[#060f09] text-[#8fa196] hover:text-white"
+                          }`}
+                        >
+                          {m === "holographic" ? "Holo" : m === "mechanical" ? "Armour" : "Doom"}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => updateSettings({ armourEnabled: !settings.armourEnabled })}
+                        className={`border px-1.5 py-0.5 text-[8px] font-bold uppercase ${
+                          settings.armourEnabled
+                            ? "border-[#00e676]/60 text-[#00e676]"
+                            : "border-[#475569] text-[#64748b]"
+                        }`}
+                      >
+                        {settings.armourEnabled ? "ON" : "OFF"}
+                      </button>
+                    </div>
+                  </div>
+                  {framingMessage && cameraStatus === "active" && (
+                    <p className="text-[9px] text-[#7dd3fc]">{framingMessage}</p>
+                  )}
                   <div className="flex gap-2">
                     {cameraStatus === "active" || cameraStatus === "requesting" || cameraStatus === "initializing_model" ? (
-                      <button type="button" onClick={stopCamera} className="inline-flex flex-1 items-center justify-center gap-1.5 border border-[#fb7185]/60 bg-[#fb7185]/15 py-1.5 font-bold uppercase text-[#fb7185] hover:bg-[#fb7185]/25">
+                      <button type="button" onClick={stopCamera} className="inline-flex flex-1 items-center justify-center gap-1.5 border border-[#c92a2a]/60 bg-[#c92a2a]/15 py-1.5 font-bold uppercase text-[#c92a2a] hover:bg-[#c92a2a]/25">
                         <CameraOff className="h-3.5 w-3.5" /> Disable Camera
                       </button>
                     ) : (
-                      <button type="button" onClick={() => startCamera()} className="inline-flex flex-1 items-center justify-center gap-1.5 border border-[#00ff88]/70 bg-[#00ff88]/15 py-1.5 font-bold uppercase text-[#00ff88] hover:bg-[#00ff88]/25">
+                      <button type="button" onClick={() => startCamera()} className="inline-flex flex-1 items-center justify-center gap-1.5 border border-[#00e676]/70 bg-[#00e676]/15 py-1.5 font-bold uppercase text-[#00e676] hover:bg-[#00e676]/25">
                         <Camera className="h-3.5 w-3.5" /> Enable Camera
                       </button>
                     )}
-                    <button type="button" onClick={() => setWizardOpen(true)} className="inline-flex items-center gap-1 border border-[#00e5ff]/50 bg-[#00e5ff]/10 px-2.5 py-1.5 font-semibold uppercase text-[#00e5ff]">
+                    <button type="button" onClick={() => setWizardOpen(true)} className="inline-flex items-center gap-1 border border-[#10b981]/50 bg-[#10b981]/10 px-2.5 py-1.5 font-semibold uppercase text-[#10b981]">
                       <SlidersHorizontal className="h-3.5 w-3.5" /> Calibrate
                     </button>
                   </div>
@@ -830,17 +945,17 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
               {activeTab === "camera" && (
                 <div className="space-y-2">
                   <div className="grid grid-cols-3 gap-1.5 text-[9px]">
-                    <div className="border border-[#1a2f36] bg-[#080f12] p-1.5">
+                    <div className="border border-[#1a2f36] bg-[#08140d] p-1.5">
                       <span className="text-[#64748b]">LUM</span>
                       <p className="font-bold text-white">{diagnostics.brightness}/255</p>
                     </div>
-                    <div className="border border-[#1a2f36] bg-[#080f12] p-1.5">
+                    <div className="border border-[#1a2f36] bg-[#08140d] p-1.5">
                       <span className="text-[#64748b]">RES</span>
                       <p className="font-bold text-white">{diagnostics.resolution || "—"}</p>
                     </div>
-                    <div className="border border-[#1a2f36] bg-[#080f12] p-1.5">
+                    <div className="border border-[#1a2f36] bg-[#08140d] p-1.5">
                       <span className="text-[#64748b]">INF</span>
-                      <p className="font-bold text-[#00e5ff]">{diagnostics.inferenceMs}ms</p>
+                      <p className="font-bold text-[#10b981]">{diagnostics.inferenceMs}ms</p>
                     </div>
                   </div>
                   <select
@@ -849,7 +964,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                       setSelectedDeviceId(e.target.value);
                       if (cameraStatus === "active") startCamera(e.target.value);
                     }}
-                    className="w-full border border-[#1d3942] bg-[#070e11] px-2 py-1 text-[10px] text-white"
+                    className="w-full border border-[#2b4034] bg-[#070e11] px-2 py-1 text-[10px] text-white"
                   >
                     <option value="">Default Webcam</option>
                     {devices.map((d, i) => (
@@ -860,10 +975,10 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                   </select>
                   <div className="flex items-center justify-between">
                     <label className="flex items-center gap-1.5 text-[#cbd5e1]">
-                      <input type="checkbox" checked={settings.mirrorCamera} onChange={(e) => updateSettings({ mirrorCamera: e.target.checked })} className="accent-[#00ff88]" />
+                      <input type="checkbox" checked={settings.mirrorCamera} onChange={(e) => updateSettings({ mirrorCamera: e.target.checked })} className="accent-[#00e676]" />
                       Mirror feed
                     </label>
-                    <button type="button" onClick={() => startCamera()} className="inline-flex items-center gap-1 border border-[#00e5ff]/45 px-2 py-1 text-[9px] text-[#00e5ff]">
+                    <button type="button" onClick={() => startCamera()} className="inline-flex items-center gap-1 border border-[#10b981]/45 px-2 py-1 text-[9px] text-[#10b981]">
                       <RefreshCw className="h-3 w-3" /> Restart
                     </button>
                   </div>
@@ -879,7 +994,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                       <select
                         value={settings.interactionMode}
                         onChange={(e) => updateSettings({ interactionMode: e.target.value as "one_hand" | "two_hand" })}
-                        className="mt-1 w-full border border-[#1d3942] bg-[#070e11] px-1.5 py-1 text-white"
+                        className="mt-1 w-full border border-[#2b4034] bg-[#070e11] px-1.5 py-1 text-white"
                       >
                         <option value="two_hand">Two-Hand</option>
                         <option value="one_hand">One-Hand</option>
@@ -890,7 +1005,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                       <select
                         value={settings.handednessMode}
                         onChange={(e) => updateSettings({ handednessMode: e.target.value as "auto" | "left" | "right" })}
-                        className="mt-1 w-full border border-[#1d3942] bg-[#070e11] px-1.5 py-1 text-white"
+                        className="mt-1 w-full border border-[#2b4034] bg-[#070e11] px-1.5 py-1 text-white"
                       >
                         <option value="auto">Auto</option>
                         <option value="right">Right-Handed</option>
@@ -903,10 +1018,10 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                       <p className="border border-dashed border-[#1f343c] p-3 text-center text-[#64748b]">No hands detected in frame.</p>
                     ) : (
                       handsSummary.map((h, i) => (
-                        <div key={i} className="border border-[#1a2f36] bg-[#080f12] p-2 text-[9px]">
+                        <div key={i} className="border border-[#1a2f36] bg-[#08140d] p-2 text-[9px]">
                           <div className="flex justify-between font-bold">
-                            <span className="text-[#00ff88]">{h.handedness} Hand</span>
-                            <span className="text-[#00e5ff]">{Math.round(h.score * 100)}%</span>
+                            <span className="text-[#00e676]">{h.handedness} Hand</span>
+                            <span className="text-[#10b981]">{Math.round(h.score * 100)}%</span>
                           </div>
                           <p className="text-[#94a3b8]">Pose: {h.gesture} · Angle: {h.palmAngleDeg}°</p>
                         </div>
@@ -930,8 +1045,8 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                         onClick={() => applyPreset(p)}
                         className={`border py-1 font-bold uppercase ${
                           settings.preset === p
-                            ? "border-[#00ff88] bg-[#00ff88]/15 text-[#00ff88]"
-                            : "border-[#1d3942] bg-[#080f12] text-[#94a3b8]"
+                            ? "border-[#00e676] bg-[#00e676]/15 text-[#00e676]"
+                            : "border-[#2b4034] bg-[#08140d] text-[#94a3b8]"
                         }`}
                       >
                         {p}
@@ -939,28 +1054,28 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                     ))}
                   </div>
                   <label className="block">
-                    <div className="flex justify-between"><span>SENSITIVITY X</span><span className="text-[#00e5ff]">{settings.sensitivityX.toFixed(2)}×</span></div>
-                    <input type="range" min={0.5} max={2.2} step={0.05} value={settings.sensitivityX} onChange={(e) => updateSettings({ sensitivityX: Number(e.target.value) })} className="w-full accent-[#00ff88]" />
+                    <div className="flex justify-between"><span>SENSITIVITY X</span><span className="text-[#10b981]">{settings.sensitivityX.toFixed(2)}×</span></div>
+                    <input type="range" min={0.5} max={2.2} step={0.05} value={settings.sensitivityX} onChange={(e) => updateSettings({ sensitivityX: Number(e.target.value) })} className="w-full accent-[#00e676]" />
                   </label>
                   <label className="block">
-                    <div className="flex justify-between"><span>SENSITIVITY Y</span><span className="text-[#00e5ff]">{settings.sensitivityY.toFixed(2)}×</span></div>
-                    <input type="range" min={0.5} max={2.2} step={0.05} value={settings.sensitivityY} onChange={(e) => updateSettings({ sensitivityY: Number(e.target.value) })} className="w-full accent-[#00ff88]" />
+                    <div className="flex justify-between"><span>SENSITIVITY Y</span><span className="text-[#10b981]">{settings.sensitivityY.toFixed(2)}×</span></div>
+                    <input type="range" min={0.5} max={2.2} step={0.05} value={settings.sensitivityY} onChange={(e) => updateSettings({ sensitivityY: Number(e.target.value) })} className="w-full accent-[#00e676]" />
                   </label>
                   <label className="block">
-                    <div className="flex justify-between"><span>SMOOTHING</span><span className="text-[#00e5ff]">{settings.cursorSmoothing.toFixed(2)}</span></div>
-                    <input type="range" min={0.12} max={0.72} step={0.02} value={settings.cursorSmoothing} onChange={(e) => updateSettings({ cursorSmoothing: Number(e.target.value) })} className="w-full accent-[#00ff88]" />
+                    <div className="flex justify-between"><span>SMOOTHING</span><span className="text-[#10b981]">{settings.cursorSmoothing.toFixed(2)}</span></div>
+                    <input type="range" min={0.12} max={0.72} step={0.02} value={settings.cursorSmoothing} onChange={(e) => updateSettings({ cursorSmoothing: Number(e.target.value) })} className="w-full accent-[#00e676]" />
                   </label>
                   <label className="block">
-                    <div className="flex justify-between"><span>DEAD ZONE</span><span className="text-[#00e5ff]">{settings.deadZone.toFixed(3)}</span></div>
-                    <input type="range" min={0.001} max={0.015} step={0.001} value={settings.deadZone} onChange={(e) => updateSettings({ deadZone: Number(e.target.value) })} className="w-full accent-[#00ff88]" />
+                    <div className="flex justify-between"><span>DEAD ZONE</span><span className="text-[#10b981]">{settings.deadZone.toFixed(3)}</span></div>
+                    <input type="range" min={0.001} max={0.015} step={0.001} value={settings.deadZone} onChange={(e) => updateSettings({ deadZone: Number(e.target.value) })} className="w-full accent-[#00e676]" />
                   </label>
                   <div className="flex flex-wrap gap-3 pt-1 text-[#cbd5e1]">
                     <label className="flex items-center gap-1.5">
-                      <input type="checkbox" checked={settings.highContrastCursor} onChange={(e) => updateSettings({ highContrastCursor: e.target.checked })} className="accent-[#00e5ff]" />
+                      <input type="checkbox" checked={settings.highContrastCursor} onChange={(e) => updateSettings({ highContrastCursor: e.target.checked })} className="accent-[#10b981]" />
                       High-contrast cursor
                     </label>
                     <label className="flex items-center gap-1.5">
-                      <input type="checkbox" checked={settings.reducedMotion} onChange={(e) => updateSettings({ reducedMotion: e.target.checked })} className="accent-[#00e5ff]" />
+                      <input type="checkbox" checked={settings.reducedMotion} onChange={(e) => updateSettings({ reducedMotion: e.target.checked })} className="accent-[#10b981]" />
                       Reduced motion
                     </label>
                   </div>
@@ -974,7 +1089,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                     {(Object.keys(settings.gestureMappings) as Array<Exclude<GestureType, "NONE">>).map((gKey) => {
                       const cfg = settings.gestureMappings[gKey];
                       return (
-                        <div key={gKey} className="flex items-center justify-between gap-1.5 border border-[#192f36] bg-[#080f12] px-2 py-1 text-[9px]">
+                        <div key={gKey} className="flex items-center justify-between gap-1.5 border border-[#192f36] bg-[#08140d] px-2 py-1 text-[9px]">
                           <label className="flex min-w-0 flex-1 items-center gap-1.5">
                             <input
                               type="checkbox"
@@ -987,7 +1102,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                                   },
                                 })
                               }
-                              className="accent-[#00ff88]"
+                              className="accent-[#00e676]"
                             />
                             <span className="truncate text-white">{GESTURE_LABELS[gKey].name}</span>
                           </label>
@@ -1001,7 +1116,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                                 },
                               })
                             }
-                            className="border border-[#1d3842] bg-[#050b0e] px-1 py-0.5 text-[9px] text-[#00e5ff]"
+                            className="border border-[#1d3842] bg-[#050b0e] px-1 py-0.5 text-[9px] text-[#10b981]"
                           >
                             {ACTION_OPTIONS.map((opt) => (
                               <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -1012,14 +1127,14 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                     })}
                   </div>
                   {/* Experimental local template recorder */}
-                  <div className="border-t border-[#183038] pt-2 text-[9px]">
+                  <div className="border-t border-[#26382d] pt-2 text-[9px]">
                     <p className="mb-1 text-[#7dd3c8]">Experimental Custom Template (local landmarks only)</p>
                     <div className="flex gap-1">
                       <input value={customTplName} onChange={(e) => setCustomTplName(e.target.value)} placeholder="Gesture name" className="min-w-0 flex-1 border border-[#1d3842] bg-[#060d10] px-1.5 py-1 text-white" />
-                      <select value={customTplAction} onChange={(e) => setCustomTplAction(e.target.value as GestureActionId)} className="border border-[#1d3842] bg-[#060d10] px-1 text-[#00e5ff]">
+                      <select value={customTplAction} onChange={(e) => setCustomTplAction(e.target.value as GestureActionId)} className="border border-[#1d3842] bg-[#060d10] px-1 text-[#10b981]">
                         {ACTION_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                       </select>
-                      <button type="button" onClick={recordCustomTemplate} className="border border-[#00ff88]/60 bg-[#00ff88]/10 px-2 text-[#00ff88]" title="Record current visible hand pose">
+                      <button type="button" onClick={recordCustomTemplate} className="border border-[#00e676]/60 bg-[#00e676]/10 px-2 text-[#00e676]" title="Record current visible hand pose">
                         <Plus className="h-3 w-3" />
                       </button>
                     </div>
@@ -1028,7 +1143,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                         {settings.customTemplates.map((tpl) => (
                           <div key={tpl.id} className="flex items-center justify-between border border-[#1d3842] px-1.5 py-0.5 text-[#cbd5e1]">
                             <span>{tpl.name} → {tpl.action}</span>
-                            <button type="button" onClick={() => updateSettings({ customTemplates: settings.customTemplates.filter((t) => t.id !== tpl.id) })} className="text-[#fb7185]">×</button>
+                            <button type="button" onClick={() => updateSettings({ customTemplates: settings.customTemplates.filter((t) => t.id !== tpl.id) })} className="text-[#c92a2a]">×</button>
                           </div>
                         ))}
                       </div>
@@ -1040,14 +1155,14 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
               {/* CALIBRATION */}
               {activeTab === "calibration" && (
                 <div className="space-y-2.5 text-[10px]">
-                  <button type="button" onClick={() => setWizardOpen(true)} className="w-full border border-[#00ff88]/70 bg-[#00ff88]/15 py-2 font-bold uppercase tracking-[0.12em] text-[#00ff88] hover:bg-[#00ff88]/25">
-                    Launch 7-Phase Calibration Wizard
+                  <button type="button" onClick={() => setWizardOpen(true)} className="w-full border border-[#00e676]/70 bg-[#00e676]/15 py-2 font-bold uppercase tracking-[0.12em] text-[#00e676] hover:bg-[#00e676]/25">
+                    Launch Holographic Calibration
                   </button>
-                  <label className="flex items-center justify-between border border-[#1a2f36] bg-[#080f12] px-2.5 py-2 text-[9px]">
+                  <label className="flex items-center justify-between border border-[#1a2f36] bg-[#08140d] px-2.5 py-2 text-[9px]">
                     <span>Automatic Adaptive Recalibration</span>
-                    <input type="checkbox" checked={settings.autoRecalibrate} onChange={(e) => updateSettings({ autoRecalibrate: e.target.checked })} className="accent-[#00ff88]" />
+                    <input type="checkbox" checked={settings.autoRecalibrate} onChange={(e) => updateSettings({ autoRecalibrate: e.target.checked })} className="accent-[#00e676]" />
                   </label>
-                  <button type="button" onClick={() => updateSettings({ spatialBounds: DEFAULT_AIR_SETTINGS.spatialBounds, thresholds: DEFAULT_AIR_SETTINGS.thresholds })} className="w-full border border-[#24414a] py-1.5 text-[9px] uppercase text-[#cbd5e1] hover:border-[#00e5ff]">
+                  <button type="button" onClick={() => updateSettings({ spatialBounds: DEFAULT_AIR_SETTINGS.spatialBounds, thresholds: DEFAULT_AIR_SETTINGS.thresholds })} className="w-full border border-[#24414a] py-1.5 text-[9px] uppercase text-[#cbd5e1] hover:border-[#10b981]">
                     Reset Calibration Defaults
                   </button>
                   <div className="space-y-1">
@@ -1056,7 +1171,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                       <p className="text-[9px] text-[#64748b]">No completed calibration runs yet.</p>
                     ) : (
                       activeProfile.calibrationHistory.map((h) => (
-                        <div key={h.id} className="flex justify-between border border-[#192f36] bg-[#080f12] px-2 py-1 text-[9px]">
+                        <div key={h.id} className="flex justify-between border border-[#192f36] bg-[#08140d] px-2 py-1 text-[9px]">
                           <span>Score {h.overallDiagnosticScore}/100 ({h.recommendedPreset})</span>
                           <span className="text-[#64748b]">{h.fps} FPS</span>
                         </div>
@@ -1071,7 +1186,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                 <div className="space-y-2 text-[10px]">
                   <p className="text-[9px] text-[#64748b]">Local non-biometric preference profiles only.</p>
                   <div className="flex gap-1.5">
-                    <input value={newProfileName} onChange={(e) => setNewProfileName(e.target.value)} placeholder="New profile name" className="min-w-0 flex-1 border border-[#1d3942] bg-[#070e11] px-2 py-1 text-white" />
+                    <input value={newProfileName} onChange={(e) => setNewProfileName(e.target.value)} placeholder="New profile name" className="min-w-0 flex-1 border border-[#2b4034] bg-[#070e11] px-2 py-1 text-white" />
                     <button
                       type="button"
                       onClick={() => {
@@ -1080,14 +1195,14 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                         setProfileState((prev) => ({ profiles: [...prev.profiles, p], activeId: p.id }));
                         setNewProfileName("");
                       }}
-                      className="border border-[#00ff88]/60 bg-[#00ff88]/10 px-2.5 text-[#00ff88]"
+                      className="border border-[#00e676]/60 bg-[#00e676]/10 px-2.5 text-[#00e676]"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
                   </div>
                   <div className="space-y-1">
                     {profileState.profiles.map((p) => (
-                      <div key={p.id} className={`flex items-center justify-between border px-2 py-1.5 ${p.id === profileState.activeId ? "border-[#00ff88]/60 bg-[#00ff88]/10" : "border-[#1a2f36] bg-[#080f12]"}`}>
+                      <div key={p.id} className={`flex items-center justify-between border px-2 py-1.5 ${p.id === profileState.activeId ? "border-[#00e676]/60 bg-[#00e676]/10" : "border-[#1a2f36] bg-[#08140d]"}`}>
                         <button type="button" onClick={() => setProfileState((prev) => ({ ...prev, activeId: p.id }))} className="truncate text-left font-medium text-white">
                           {p.name}
                         </button>
@@ -1100,7 +1215,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                                 return { profiles: rest, activeId: rest[0].id };
                               })
                             }
-                            className="text-[#fb7185] hover:text-white"
+                            className="text-[#c92a2a] hover:text-white"
                             aria-label={`Delete profile ${p.name}`}
                           >
                             <Trash2 className="h-3 w-3" />
@@ -1116,7 +1231,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
         )}
 
         {!minimized && !expanded && (
-          <div onPointerDown={startResize} className="absolute bottom-0 right-0 h-3.5 w-3.5 cursor-nwse-resize border-b-2 border-r-2 border-[#00e5ff]/60" title="Resize" />
+          <div onPointerDown={startResize} className="absolute bottom-0 right-0 h-3.5 w-3.5 cursor-nwse-resize border-b-2 border-r-2 border-[#10b981]/60" title="Resize" />
         )}
       </section>
     </>

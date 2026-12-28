@@ -61,6 +61,7 @@ export type GestureActionId =
 export type TrackingPreset = "precision" | "balanced" | "fast";
 export type InteractionMode = "one_hand" | "two_hand";
 export type HandednessMode = "auto" | "left" | "right";
+export type ArmourMode = "holographic" | "mechanical" | "combat_hud";
 
 export type CameraStatus =
   | "off"
@@ -120,6 +121,8 @@ export interface AirCommandSettings {
   autoRecalibrate: boolean;
   interactionMode: InteractionMode;
   handednessMode: HandednessMode;
+  armourEnabled: boolean;
+  armourMode: ArmourMode;
   spatialBounds: SpatialBounds;
   thresholds: PersonalizedThresholds;
   gestureMappings: Record<Exclude<GestureType, "NONE">, GestureConfig>;
@@ -220,6 +223,8 @@ export const DEFAULT_AIR_SETTINGS: AirCommandSettings = {
   autoRecalibrate: true,
   interactionMode: "two_hand",
   handednessMode: "auto",
+  armourEnabled: true,
+  armourMode: "mechanical",
   spatialBounds: { xMin: 0.08, xMax: 0.92, yMin: 0.1, yMax: 0.9 },
   thresholds: { ...DEFAULT_THRESHOLDS },
   gestureMappings: createDefaultGestureMappings(),
