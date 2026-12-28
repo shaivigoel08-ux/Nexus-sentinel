@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui";
 import { ApiError, apiPatch, apiPost } from "@/services/api";
@@ -17,7 +17,12 @@ interface PlaybookModalProps {
   onError: (detail: string) => void;
 }
 
-export function PlaybookModal({
+export function PlaybookModal(props: PlaybookModalProps) {
+  const formKey = `${props.open ? "open" : "closed"}:${props.mode}:${props.playbook?.playbook_uid ?? ""}`;
+  return <PlaybookModalForm key={formKey} {...props} />;
+}
+
+function PlaybookModalForm({
   open,
   mode,
   playbook,
@@ -27,57 +32,41 @@ export function PlaybookModal({
   onSaved,
   onError,
 }: PlaybookModalProps) {
-  const [pbUid, setPbUid] = useState("");
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [enabled, setEnabled] = useState(true);
-  const [requireApproval, setRequireApproval] = useState(true);
-  const [autoRollback, setAutoRollback] = useState(true);
-  const [minSeverity, setMinSeverity] = useState("HIGH");
-  const [minRiskScore, setMinRiskScore] = useState(70);
-  const [categoriesText, setCategoriesText] = useState("");
-  const [steps, setSteps] = useState<SoarPlaybookStep[]>([]);
+  const initialPlaybook = mode === "edit" ? playbook : null;
+  const [pbUid, setPbUid] = useState(initialPlaybook?.playbook_uid ?? "");
+  const [name, setName] = useState(initialPlaybook?.name ?? "");
+  const [description, setDescription] = useState(
+    initialPlaybook?.description ?? "Automated multi-step synthetic containment workflow",
+  );
+  const [enabled, setEnabled] = useState(initialPlaybook?.enabled ?? true);
+  const [requireApproval, setRequireApproval] = useState(initialPlaybook?.require_approval ?? true);
+  const [autoRollback, setAutoRollback] = useState(initialPlaybook?.auto_rollback_on_failure ?? true);
+  const [minSeverity, setMinSeverity] = useState(initialPlaybook?.conditions.min_severity ?? "HIGH");
+  const [minRiskScore, setMinRiskScore] = useState(
+    initialPlaybook?.conditions.min_risk_score ?? (initialPlaybook ? 65 : 70),
+  );
+  const [categoriesText, setCategoriesText] = useState(
+    (initialPlaybook?.conditions.categories ?? []).join(", "),
+  );
+  const [steps, setSteps] = useState<SoarPlaybookStep[]>(() =>
+    initialPlaybook
+      ? initialPlaybook.steps.map((step) => ({ ...step }))
+      : [
+          {
+            step_order: 1,
+            action_type: "apply_firewall_rule",
+            target_strategy: "source_node",
+            require_human_approval: true,
+          },
+          {
+            step_order: 2,
+            action_type: "isolate_node",
+            target_strategy: "source_node",
+            require_human_approval: true,
+          },
+        ],
+  );
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    if (mode === "edit" && playbook) {
-      setPbUid(playbook.playbook_uid);
-      setName(playbook.name);
-      setDescription(playbook.description);
-      setEnabled(playbook.enabled);
-      setRequireApproval(playbook.require_approval);
-      setAutoRollback(playbook.auto_rollback_on_failure);
-      setMinSeverity(playbook.conditions.min_severity ?? "HIGH");
-      setMinRiskScore(playbook.conditions.min_risk_score ?? 65);
-      setCategoriesText((playbook.conditions.categories ?? []).join(", "));
-      setSteps(playbook.steps);
-    } else {
-      setPbUid("");
-      setName("");
-      setDescription("Automated multi-step synthetic containment workflow");
-      setEnabled(true);
-      setRequireApproval(true);
-      setAutoRollback(true);
-      setMinSeverity("HIGH");
-      setMinRiskScore(70);
-      setCategoriesText("");
-      setSteps([
-        {
-          step_order: 1,
-          action_type: "apply_firewall_rule",
-          target_strategy: "source_node",
-          require_human_approval: true,
-        },
-        {
-          step_order: 2,
-          action_type: "isolate_node",
-          target_strategy: "source_node",
-          require_human_approval: true,
-        },
-      ]);
-    }
-  }, [open, mode, playbook]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

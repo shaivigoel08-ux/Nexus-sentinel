@@ -178,6 +178,13 @@ export async function apiDelete<T>(
   return (await response.json()) as T;
 }
 
+export function buildApiUrl(
+  path: string,
+  params?: Record<string, string | number | boolean | undefined | null>,
+): string {
+  return buildUrl(path, params);
+}
+
 export function analystTokenHeader(token: string): Record<string, string> {
   const trimmed = token.trim();
   return trimmed ? { "X-Analyst-Token": trimmed } : {};

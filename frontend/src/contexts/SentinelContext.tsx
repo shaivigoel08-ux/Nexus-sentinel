@@ -157,6 +157,8 @@ export function SentinelProvider({ children }: { children: React.ReactNode }) {
       const raw = window.localStorage.getItem(NOTIF_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as NotificationItem[];
+        // Restore only after hydration so server and browser markup start identically.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         if (Array.isArray(parsed)) setNotifications(parsed.slice(0, MAX_NOTIFICATIONS));
       }
     } catch {
@@ -266,12 +268,24 @@ export function SentinelProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refreshSimulation();
+    let cancelled = false;
+    void apiGet<SimulationStatus>("simulation/status")
+      .then((status) => {
+        if (cancelled) return;
+        setSimulation(status);
+        setSimulationError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setSimulationError(err instanceof Error ? err.message : "Unable to load simulation status");
+      });
+    // The helper only commits fetched records after its asynchronous request completes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void syncRecentEvents();
     void refreshGlobalPosture();
     void apiGet<{ analyst_auth_required?: boolean }>("status")
       .then((res) => {
-        if (typeof res?.analyst_auth_required === "boolean") {
+        if (!cancelled && typeof res?.analyst_auth_required === "boolean") {
           setAuthRequired(res.analyst_auth_required);
         }
       })
@@ -359,6 +373,7 @@ export function SentinelProvider({ children }: { children: React.ReactNode }) {
     });
     sentinelSocket.start();
     return () => {
+      cancelled = true;
       offState();
       offMessage();
       sentinelSocket.stop();

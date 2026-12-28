@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Modal } from "@/components/ui";
 import { ApiError, apiPatch, apiPost } from "@/services/api";
 import type { DetectionRule } from "@/types/sentinel";
@@ -15,7 +15,12 @@ interface RuleEditorModalProps {
   onError: (msg: string) => void;
 }
 
-export function RuleEditorModal({
+export function RuleEditorModal(props: RuleEditorModalProps) {
+  const formKey = `${props.open ? "open" : "closed"}:${props.mode}:${props.rule?.rule_uid ?? ""}`;
+  return <RuleEditorModalForm key={formKey} {...props} />;
+}
+
+function RuleEditorModalForm({
   open,
   mode,
   rule,
@@ -24,62 +29,40 @@ export function RuleEditorModal({
   onSaved,
   onError,
 }: RuleEditorModalProps) {
-  const [ruleUid, setRuleUid] = useState("");
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [ruleType, setRuleType] = useState<DetectionRule["rule_type"]>("threshold");
-  const [category, setCategory] = useState("Suspicious authentication activity");
-  const [severity, setSeverity] = useState<DetectionRule["severity"]>("HIGH");
-  const [windowSec, setWindowSec] = useState(300);
-  const [suppSec, setSuppSec] = useState(60);
-  const [mitre, setMitre] = useState("T1110 Brute Force");
-  const [recInv, setRecInv] = useState("");
-  const [enabled, setEnabled] = useState(true);
-  const [minAuthFailures, setMinAuthFailures] = useState<string>("");
-  const [minConnFreq, setMinConnFreq] = useState<string>("");
-  const [minBytesRatio, setMinBytesRatio] = useState<string>("");
-  const [minCpu, setMinCpu] = useState<string>("");
-  const [anomalyThreshold, setAnomalyThreshold] = useState<string>("");
+  const initialRule = mode === "edit" ? rule : null;
+  const [ruleUid, setRuleUid] = useState(initialRule?.rule_uid ?? "");
+  const [name, setName] = useState(initialRule?.name ?? "");
+  const [description, setDescription] = useState(initialRule?.description ?? "User-configured threshold detection rule");
+  const [ruleType, setRuleType] = useState<DetectionRule["rule_type"]>(initialRule?.rule_type ?? "threshold");
+  const [category, setCategory] = useState(initialRule?.category ?? "Suspicious authentication activity");
+  const [severity, setSeverity] = useState<DetectionRule["severity"]>(initialRule?.severity ?? "HIGH");
+  const [windowSec, setWindowSec] = useState(initialRule?.window_seconds ?? 300);
+  const [suppSec, setSuppSec] = useState(initialRule?.suppression_window_seconds ?? 60);
+  const [mitre, setMitre] = useState(initialRule?.mitre_technique ?? "T1110 Brute Force");
+  const [recInv, setRecInv] = useState(
+    initialRule?.recommended_investigation ?? "Review source authentication activity and correlated destination incidents.",
+  );
+  const [enabled, setEnabled] = useState(initialRule?.enabled ?? true);
+  const [minAuthFailures, setMinAuthFailures] = useState(
+    initialRule?.conditions.min_auth_failures !== undefined
+      ? String(initialRule.conditions.min_auth_failures)
+      : initialRule
+        ? ""
+        : "10",
+  );
+  const [minConnFreq, setMinConnFreq] = useState(
+    initialRule?.conditions.min_conn_freq === undefined ? "" : String(initialRule.conditions.min_conn_freq),
+  );
+  const [minBytesRatio, setMinBytesRatio] = useState(
+    initialRule?.conditions.min_bytes_out_ratio === undefined ? "" : String(initialRule.conditions.min_bytes_out_ratio),
+  );
+  const [minCpu, setMinCpu] = useState(
+    initialRule?.conditions.min_cpu === undefined ? "" : String(initialRule.conditions.min_cpu),
+  );
+  const [anomalyThreshold, setAnomalyThreshold] = useState(
+    initialRule?.conditions.anomaly_threshold === undefined ? "" : String(initialRule.conditions.anomaly_threshold),
+  );
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    if (mode === "edit" && rule) {
-      setRuleUid(rule.rule_uid);
-      setName(rule.name);
-      setDescription(rule.description);
-      setRuleType(rule.rule_type);
-      setCategory(rule.category);
-      setSeverity(rule.severity);
-      setWindowSec(rule.window_seconds);
-      setSuppSec(rule.suppression_window_seconds);
-      setMitre(rule.mitre_technique);
-      setRecInv(rule.recommended_investigation);
-      setEnabled(rule.enabled);
-      setMinAuthFailures(rule.conditions.min_auth_failures !== undefined ? String(rule.conditions.min_auth_failures) : "");
-      setMinConnFreq(rule.conditions.min_conn_freq !== undefined ? String(rule.conditions.min_conn_freq) : "");
-      setMinBytesRatio(rule.conditions.min_bytes_out_ratio !== undefined ? String(rule.conditions.min_bytes_out_ratio) : "");
-      setMinCpu(rule.conditions.min_cpu !== undefined ? String(rule.conditions.min_cpu) : "");
-      setAnomalyThreshold(rule.conditions.anomaly_threshold !== undefined ? String(rule.conditions.anomaly_threshold) : "");
-    } else {
-      setRuleUid("");
-      setName("");
-      setDescription("User-configured threshold detection rule");
-      setRuleType("threshold");
-      setCategory("Suspicious authentication activity");
-      setSeverity("HIGH");
-      setWindowSec(300);
-      setSuppSec(60);
-      setMitre("T1110 Brute Force");
-      setRecInv("Review source authentication activity and correlated destination incidents.");
-      setEnabled(true);
-      setMinAuthFailures("10");
-      setMinConnFreq("");
-      setMinBytesRatio("");
-      setMinCpu("");
-      setAnomalyThreshold("");
-    }
-  }, [open, mode, rule]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

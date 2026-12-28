@@ -573,7 +573,7 @@ export interface AnalyticsOverview {
   mean_detection_confidence: number;
   data_provenance: "stored_sqlite_records_only";
   severity_distribution: Array<{ severity: string; count: number }>;
-  threat_trends: Array<{ hour: string; events: number; detections: number }>;
+    threat_trends: Array<{ hour: string; events: number; detections: number; critical_detections?: number; suppressed?: number }>;
   incident_severity_analysis: Array<{
     severity: string;
     total: number;
@@ -873,6 +873,82 @@ export interface IncidentReport {
     priority: number;
     approval_status: string;
   }>;
+}
+
+export interface ComparisonReport {
+  mode: "runs" | "periods";
+  hours?: number;
+  run_a?: Record<string, string | number | null>;
+  run_b?: Record<string, string | number | null>;
+  current_period?: Record<string, string | number | null>;
+  prior_period?: Record<string, string | number | null>;
+  metrics: Array<{ metric: string; label_a: string | number; label_b: string | number; delta: number | null; pct_change?: number | null }>;
+  generated_at: string;
+  data_provenance: string;
+}
+
+export interface ReportableIncidentItem {
+  id: number;
+  incident_uid: string;
+  p5_incident_uid: string | null;
+  title: string;
+  severity: string;
+  status: string;
+  risk_score: number;
+  node_code: string;
+  node_name: string;
+  alerts_count: number;
+  actions_count: number;
+  created_at: string;
+  closed_at: string | null;
+}
+
+export interface IncidentReportDocument {
+  report_uid: string;
+  generated_at: string;
+  data_provenance: string;
+  synthetic_disclaimer: string;
+  incident: {
+    id: number;
+    incident_uid: string;
+    p5_incident_uid: string | null;
+    title: string;
+    severity: string;
+    status: string;
+    p5_status: string | null;
+    risk_score: number;
+    created_at: string;
+    updated_at: string;
+    closed_at: string | null;
+    analyst_decision: string | null;
+  };
+  executive_summary: string;
+  incident_chronology: Array<{ timestamp: string; source: string; event: string; actor: string; detail: string }>;
+  affected_assets: Array<{ role: string; code: string; name: string; node_type: string; zone: string; criticality: number; exposure: number; synthetic_ip: string; current_status: string; risk_score: number }>;
+  evidence: {
+    detections: Array<{ detection_uid: string; originating_event_uid: string | null; telemetry_event_uid: string | null; detected_at: string; severity: string; rule_uid: string | null; rule_name: string | null; risk_score: number; confidence: number; suppressed_count: number; alert_status: string; explanation: string }>;
+    ioc_correlations: Array<{ correlation_uid: string; indicator_uid: string | null; match_type: string; matched_field: string | null; matched_value: string | null; correlation_score: number }>;
+  };
+  attack_classification: {
+    threat_category: string;
+    severity: string;
+    risk_score: number;
+    source_type: string;
+    scenario_tag: string | null;
+    mitre_techniques: Array<{ technique_id: string; name: string; tactic: string; evidence_basis: string }>;
+    matched_rules: Array<{ rule_uid: string; rule_name: string; rule_type: string; severity: string }>;
+  };
+  business_impact_assessment: {
+    impact_level: string;
+    primary_asset_criticality: number;
+    primary_zone: string;
+    prohibited_links_on_asset: number;
+    reachable_critical_databases: Array<{ target_code: string; target_name: string; min_hops: number; sample_path: string[] }>;
+    rationale: string;
+  };
+  actions_performed: Array<{ source: string; ref: string; action_type: string; target: string; status: string; actor: string; timestamp: string; detail: string }>;
+  recovery_status: { incident_status: string; p5_status: string | null; node_status: string; active_links: number; blocked_links: number; open_alerts_remaining: number; closed_at: string | null; recovered_verified: boolean };
+  recommendations: Array<{ title: string; action_type: string; rationale: string; expected_impact: string; priority: number; approval_status: string }>;
 }
 
 export interface NodeIntelligence {

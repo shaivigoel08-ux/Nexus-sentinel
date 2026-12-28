@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Download, FileText, ShieldAlert } from "lucide-react";
 import { useApi } from "@/hooks/useApi";
@@ -16,7 +16,7 @@ export default function ExecutiveReportsPage() {
     items: ReportableIncident[];
     data_provenance: string;
   }>("reports/incidents", undefined, refreshToken);
-  const incidents = reportList?.items ?? [];
+  const incidents = useMemo(() => reportList?.items ?? [], [reportList?.items]);
   const selected = useMemo(
     () => incidents.find((incident) => String(incident.id) === selectedId) ?? incidents[0] ?? null,
     [incidents, selectedId],
@@ -27,10 +27,6 @@ export default function ExecutiveReportsPage() {
     undefined,
     refreshToken,
   );
-
-  useEffect(() => {
-    if (!selectedId && incidents.length > 0) setSelectedId(String(incidents[0].id));
-  }, [incidents, selectedId]);
 
   const reportUrl = (format: "pdf" | "csv") =>
     selected && API_BASE

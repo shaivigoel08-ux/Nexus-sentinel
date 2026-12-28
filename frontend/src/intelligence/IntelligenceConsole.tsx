@@ -69,9 +69,14 @@ export function IntelligenceConsole() {
   const searchParams = useSearchParams();
   const paramIncident = Number(searchParams.get("incident"));
   const { refreshToken, refresh, analystToken, authRequired, analystActor } = useSentinel();
-  const [incidentId, setIncidentId] = useState<number | null>(
-    Number.isFinite(paramIncident) && paramIncident > 0 ? paramIncident : null,
-  );
+  const urlIncidentId = Number.isFinite(paramIncident) && paramIncident > 0 ? paramIncident : null;
+  const [manualSelection, setManualSelection] = useState<{
+    forUrlIncidentId: number | null;
+    incidentId: number | null;
+  } | null>(null);
+  const setIncidentId = (id: number | null) => {
+    setManualSelection({ forUrlIncidentId: urlIncidentId, incidentId: id });
+  };
   const [token, setToken] = useState(analystToken || process.env.NEXT_PUBLIC_ANALYST_TOKEN || "");
   const [actor, setActor] = useState(analystActor || "soc-analyst");
   const [note, setNote] = useState("");
@@ -88,16 +93,13 @@ export function IntelligenceConsole() {
 
   const { data: incidentList } = useApi<Paginated<SecurityIncident>>("incidents?page_size=50", undefined, refreshToken);
 
-  useEffect(() => {
-    if (Number.isFinite(paramIncident) && paramIncident > 0) setIncidentId(paramIncident);
-  }, [paramIncident]);
-
-  useEffect(() => {
-    if (incidentId === null && incidentList?.items?.length) {
-      const preferred = incidentList.items.find((i) => i.status === "open" || i.status === "investigating");
-      setIncidentId(preferred?.id ?? incidentList.items[0].id);
-    }
-  }, [incidentId, incidentList]);
+  const activeManualId =
+    manualSelection?.forUrlIncidentId === urlIncidentId ? manualSelection.incidentId : undefined;
+  const defaultIncidentId = incidentList?.items.length
+    ? (incidentList.items.find((i) => i.status === "open" || i.status === "investigating")?.id ??
+      incidentList.items[0].id)
+    : null;
+  const incidentId = activeManualId !== undefined ? activeManualId : urlIncidentId ?? defaultIncidentId;
 
   useEffect(() => {
     setChatHistory([]);

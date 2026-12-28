@@ -25,6 +25,7 @@ node_modules/
 out/
 frontend/.env.local
 frontend/next-env.d.ts
+frontend/AGENTS.md
 *.tsbuildinfo
 
 # OS / IDE
@@ -35,3 +36,9 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+frontend/playwright/.cache/
