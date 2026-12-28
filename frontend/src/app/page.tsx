@@ -1,22 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import {
-  Activity,
-  AlertTriangle,
   ArrowUpRight,
-  BrainCircuit,
-  Clock,
   KeyRound,
   Network,
-  PlayCircle,
   RefreshCw,
   Shield,
   ShieldAlert,
-  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { analystTokenHeader } from "@/services/api";
@@ -24,12 +18,12 @@ import { useApi } from "@/hooks/useApi";
 import { useSentinel } from "@/contexts/SentinelContext";
 import { ZoneExposurePanel } from "@/components/dashboard/CommandCenterCharts";
 import {
-  IncidentDistributionDonut,
-  MockupKpiCard,
-  SecurityOverviewGauge,
-  ThreatTrendsAreaChart,
-} from "@/components/dashboard/CommandCenterVisuals";
-import type { GlobeThreatMarker } from "@/components/dashboard/ThreatGlobe";
+  OrbitalBriefingDiagram,
+  RiskMatrixRows,
+  TacticalBarTimeline,
+  TargetOperationCallout,
+} from "@/components/dashboard/TacticalHudWidgets";
+import type { TacticalGlobeMarker } from "@/components/dashboard/TacticalGlobe";
 import { Badge, EmptyState, ErrorState, LoadingState, formatNumber, formatTime } from "@/components/ui";
 import type {
   DashboardOverview,
@@ -39,13 +33,13 @@ import type {
   ThreatIndicator,
 } from "@/types/sentinel";
 
-const ThreatGlobe = dynamic(
-  () => import("@/components/dashboard/ThreatGlobe").then((m) => m.ThreatGlobe),
+const TacticalGlobe = dynamic(
+  () => import("@/components/dashboard/TacticalGlobe").then((m) => m.TacticalGlobe),
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-full min-h-[250px] items-center justify-center rounded-lg bg-[#050e20]/60 font-mono text-[10px] text-[#7dd3fc]">
-        Initializing threat globe...
+      <div className="flex h-full min-h-[300px] items-center justify-center font-mono text-[10px] uppercase tracking-[0.14em] text-[#8a8a8a]">
+        Initializing wireframe globe...
       </div>
     ),
   },
@@ -65,31 +59,6 @@ function formatDuration(sec: number | null | undefined): string {
   if (sec < 60) return `${sec.toFixed(1)}s`;
   if (sec < 3600) return `${(sec / 60).toFixed(1)}m`;
   return `${(sec / 3600).toFixed(1)}h`;
-}
-
-function formatClock(date: Date): string {
-  const datePart = date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "2-digit",
-    year: "numeric",
-  });
-  const timePart = date.toLocaleTimeString("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
-  return `${datePart}  |  ${timePart}`;
-}
-
-function relativeTimeLabel(iso: string): string {
-  const ts = Date.parse(iso);
-  if (Number.isNaN(ts)) return formatTime(iso);
-  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 60) return `${diffSec}s ago`;
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
-  return formatTime(iso);
 }
 
 function securityEventHref(channel: string, eventType: string): string {
@@ -114,49 +83,20 @@ function securityEventHref(channel: string, eventType: string): string {
   }
 }
 
-function ThreatRowIcon({ severity }: { severity: string }) {
-  const sev = (severity || "").toUpperCase();
-  if (sev === "CRITICAL" || sev === "HIGH") {
-    return (
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#f43f5e]/40 bg-[#f43f5e]/15 text-[#fb7185]">
-        <AlertTriangle className="h-3.5 w-3.5" />
-      </span>
-    );
-  }
-  if (sev === "MEDIUM") {
-    return (
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#f59e0b]/40 bg-[#f59e0b]/15 text-[#fbbf24]">
-        <AlertTriangle className="h-3.5 w-3.5" />
-      </span>
-    );
-  }
-  return (
-    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#22c55e]/35 bg-[#22c55e]/15 text-[#4ade80]">
-      <ShieldCheck className="h-3.5 w-3.5" />
-    </span>
-  );
-}
-
-const CARD_CLS =
-  "rounded-xl border border-[#1b3563] bg-gradient-to-br from-[#0c1a33]/95 to-[#071122]/95 shadow-[0_8px_28px_-16px_rgba(14,116,230,0.45)]";
-
 export default function CommandCenterPage() {
-  const { refreshToken, refresh, connectionState, analystToken, authRequired, setAuthModalOpen } = useSentinel();
+  const {
+    refreshToken,
+    refresh,
+    connectionState,
+    analystToken,
+    analystActor,
+    authRequired,
+    setAuthModalOpen,
+  } = useSentinel();
   const authHeaders = useMemo(() => analystTokenHeader(analystToken), [analystToken]);
   const canAccessProtected = Boolean(analystToken || !authRequired);
 
   const [hours, setHours] = useState<number>(24);
-  const [clockText, setClockText] = useState<string>("");
-
-  useEffect(() => {
-    const tick = () => setClockText(formatClock(new Date()));
-    const initTimer = window.setTimeout(tick, 0);
-    const id = window.setInterval(tick, 1000);
-    return () => {
-      window.clearTimeout(initTimer);
-      window.clearInterval(id);
-    };
-  }, []);
 
   const { data, loading, error, refetch } = useApi<DashboardOverview>(
     "dashboard/overview",
@@ -184,51 +124,64 @@ export default function CommandCenterPage() {
 
   const activeRangeLabel = TIME_RANGES.find((r) => r.hours === hours)?.label ?? "24H";
 
-  const recentThreatRows = useMemo(() => {
+  const operationsList = useMemo(() => {
     if (!data) return [];
-    const items: Array<{ id: string; title: string; severity: string; timestamp: string; href: string }> = [];
+    const items: Array<{
+      id: string;
+      code: string;
+      summary: string;
+      severity: string;
+      timestamp: string;
+      detailsHref: string;
+      actionHref: string;
+      actionLabel: string;
+    }> = [];
 
+    for (const inc of data.recent_incidents ?? []) {
+      items.push({
+        id: `inc-${inc.incident_uid}`,
+        code: inc.incident_uid,
+        summary: inc.title,
+        severity: inc.severity,
+        timestamp: inc.updated_at ?? inc.created_at ?? "",
+        detailsHref: "/incidents",
+        actionHref: `/intelligence?incident=${encodeURIComponent(inc.incident_uid)}`,
+        actionLabel: "Investigate »",
+      });
+    }
     for (const ev of data.recent_security_events ?? []) {
       items.push({
         id: `ev-${ev.event_uid}`,
-        title: ev.summary,
+        code: ev.entity_id || ev.event_uid,
+        summary: ev.summary,
         severity: ev.severity,
         timestamp: ev.timestamp,
-        href: securityEventHref(ev.channel, ev.event_type),
-      });
-    }
-    for (const inc of data.recent_incidents ?? []) {
-      if (items.length >= 5) break;
-      items.push({
-        id: `inc-${inc.incident_uid}`,
-        title: inc.title,
-        severity: inc.severity,
-        timestamp: inc.updated_at ?? inc.created_at ?? "",
-        href: `/intelligence?incident=${encodeURIComponent(inc.incident_uid)}`,
+        detailsHref: securityEventHref(ev.channel, ev.event_type),
+        actionHref: "/detection",
+        actionLabel: "Inspect »",
       });
     }
     for (const ev of data.recent_events ?? []) {
-      if (items.length >= 5) break;
+      if (items.length >= 8) break;
       items.push({
         id: `tel-${ev.event_uid}`,
-        title: `${ev.scenario_tag} on ${ev.node_code}`,
+        code: ev.node_code,
+        summary: `${ev.scenario_tag} telemetry on ${ev.node_code}`,
         severity: ev.scenario_tag === "normal" ? "LOW" : "MEDIUM",
         timestamp: ev.timestamp,
-        href: `/telemetry?node_code=${encodeURIComponent(ev.node_code)}`,
+        detailsHref: `/telemetry?node_code=${encodeURIComponent(ev.node_code)}`,
+        actionHref: `/network?search=${encodeURIComponent(ev.node_code)}`,
+        actionLabel: "Trace »",
       });
     }
-    return items.slice(0, 5);
+    return items.slice(0, 8);
   }, [data]);
 
-  const globeMarkers = useMemo<GlobeThreatMarker[]>(() => {
+  const globeMarkers = useMemo<TacticalGlobeMarker[]>(() => {
     if (!data) return [];
-    const markers: GlobeThreatMarker[] = [];
+    const markers: TacticalGlobeMarker[] = [];
     for (const inc of data.recent_incidents ?? []) {
-      markers.push({
-        id: inc.incident_uid,
-        label: inc.title,
-        severity: inc.severity,
-      });
+      markers.push({ id: inc.incident_uid, label: inc.title, severity: inc.severity });
     }
     for (const n of data.top_risk_nodes ?? []) {
       if (n.status === "compromised" || n.status === "suspicious" || n.open_incidents > 0) {
@@ -241,16 +194,12 @@ export default function CommandCenterPage() {
     }
     for (const ev of data.recent_security_events ?? []) {
       if (markers.length >= 10) break;
-      markers.push({
-        id: ev.event_uid,
-        label: ev.summary,
-        severity: ev.severity,
-      });
+      markers.push({ id: ev.event_uid, label: ev.summary, severity: ev.severity });
     }
     return markers.slice(0, 10);
   }, [data]);
 
-  if (loading && !data) return <LoadingState label="Synchronizing Command Center telemetry..." />;
+  if (loading && !data) return <LoadingState label="Initializing tactical HUD..." />;
   if (error && !data) return <ErrorState message={error} onRetry={refetch} />;
   if (!data) return <EmptyState message="No dashboard data available." />;
 
@@ -264,8 +213,9 @@ export default function CommandCenterPage() {
   const briefing = data.executive_briefing;
   const topNodes = data.top_risk_nodes ?? [];
   const zones = data.zone_exposure ?? [];
-  const totalOpenOrAllAlerts = data.total_detections;
-  const hasCritical = data.critical_incidents > 0;
+
+  const primaryTarget = topNodes[0];
+  const secondaryTarget = operationsList[0];
 
   return (
     <motion.div
@@ -274,307 +224,317 @@ export default function CommandCenterPage() {
       transition={{ duration: 0.16 }}
       className="space-y-4 pb-2"
     >
-      {/* Mockup Header */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
-          <div className="mb-1 flex flex-wrap items-center gap-2 font-mono text-[10px]">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 ${
-                connectionState === "connected"
-                  ? "border-[#22c55e]/35 bg-[#22c55e]/10 text-[#4ade80]"
-                  : "border-[#f59e0b]/35 bg-[#f59e0b]/10 text-[#fbbf24]"
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  connectionState === "connected" ? "bg-[#22c55e]" : "bg-[#f59e0b]"
-                }`}
-              />
-              {connectionState === "connected" ? "System Online" : "Syncing Telemetry"}
-            </span>
-            <span className="text-[#7c94b8]">
-              {data.total_nodes} assets · {data.model_version ?? "2.0.0-ts"} · synthetic sandbox
-            </span>
-          </div>
-          <h1 className="text-[26px] font-bold tracking-tight text-white md:text-[30px]">
-            Command Center
-          </h1>
-          <p className="mt-0.5 text-xs text-[#8ea7ca]">
-            Real-time overview of your cybersecurity environment
-          </p>
-        </div>
+      {/* Main Tactical 3-Column HUD Shell */}
+      <div className="hud-frame grid grid-cols-1 divide-y divide-[#242424] xl:grid-cols-[268px_minmax(0,1fr)_292px] xl:divide-x xl:divide-y-0">
+        <span className="hud-bracket-tl" />
+        <span className="hud-bracket-tr" />
+        <span className="hud-bracket-bl" />
+        <span className="hud-bracket-br" />
 
-        <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
-          {clockText && (
-            <span className="rounded-lg border border-[#1b3563] bg-[#081224]/90 px-3 py-1.5 font-mono text-[11px] text-[#cbd5e1] tabular">
-              {clockText}
-            </span>
-          )}
-          <div
-            className="flex items-center rounded-lg border border-[#1b3563] bg-[#071122]/90 p-0.5"
-            role="group"
-            aria-label="Time range filter"
-          >
-            {TIME_RANGES.map((r) => (
-              <button
-                key={r.label}
-                type="button"
-                onClick={() => setHours(r.hours)}
-                aria-pressed={hours === r.hours}
-                className={`rounded-md px-2 py-1 font-mono text-[10px] font-semibold transition-colors ${
-                  hours === r.hours
-                    ? "bg-[#2f80ed]/25 text-[#7dd3fc] shadow-[inset_0_0_0_1px_rgba(56,189,248,0.45)]"
-                    : "text-[#8ea7ca] hover:text-white"
-                }`}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={refresh}
-            className="rounded-lg border border-[#1b3563] bg-[#081224]/90 p-1.5 text-[#9fb3d1] transition-colors hover:border-[#2f80ed] hover:text-white"
-            title="Refresh all telemetry"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </div>
+        {/* LEFT RAIL — Dossier · Activity Matrix · Brief Announcement */}
+        <aside className="flex flex-col divide-y divide-[#242424] bg-[#0a0a0a]/95">
+          {/* Operator / System Dossier */}
+          <div className="p-4">
+            <h1 className="text-[15px] font-semibold tracking-tight text-white">Command Center</h1>
+            <p className="mt-0.5 text-[10px] text-[#8a8a8a]">
+              Detailed dossier of monitored environment
+            </p>
 
-      {/* Row 1 — 4 Mockup KPI Cards */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        <MockupKpiCard
-          label="Security Posture"
-          value={`${formatNumber(data.network_health_score, 1)}%`}
-          meta={`Window ${activeRangeLabel}`}
-          metaTone={data.network_health_score >= 80 ? "emerald" : data.network_health_score >= 60 ? "amber" : "rose"}
-          icon={<Shield className="h-5 w-5 text-[#22c55e]" />}
-          iconBg="border-[#22c55e]/35 bg-[#22c55e]/12"
-          href="/analytics"
-        />
-        <MockupKpiCard
-          label="Active Incidents"
-          value={data.active_incidents}
-          meta={`${data.critical_incidents} critical`}
-          metaTone={hasCritical ? "rose" : "emerald"}
-          icon={<ShieldAlert className="h-5 w-5 text-[#38bdf8]" />}
-          iconBg="border-[#38bdf8]/35 bg-[#2563eb]/18"
-          href="/incidents"
-        />
-        <MockupKpiCard
-          label="Threats Today"
-          value={totalOpenOrAllAlerts}
-          meta={`${data.suppressed_duplicates ?? 0} suppressed`}
-          metaTone="amber"
-          icon={<AlertTriangle className="h-5 w-5 text-[#f59e0b]" />}
-          iconBg="border-[#f59e0b]/35 bg-[#f59e0b]/12"
-          href="/detection"
-        />
-        <MockupKpiCard
-          label="Response Time"
-          value={formatDuration(data.mttd_seconds)}
-          meta={`MTTR ${formatDuration(data.mttr_seconds)}`}
-          metaTone="cyan"
-          icon={<Clock className="h-5 w-5 text-[#38bdf8]" />}
-          iconBg="border-[#38bdf8]/35 bg-[#0284c7]/18"
-          href="/response"
-        />
-      </div>
-
-      {/* Row 2 — 3-Column Bento Hero (Globe · Recent Threats · Security Overview Gauge) */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <section
-          className={`${CARD_CLS} relative flex min-h-[285px] flex-col overflow-hidden p-3 xl:col-span-5`}
-        >
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-32 opacity-60"
-            style={{
-              background:
-                "radial-gradient(ellipse at 50% 95%, rgba(47, 128, 237, 0.32), rgba(5, 10, 20, 0) 70%)",
-            }}
-          />
-          <div className="relative z-10 flex items-center justify-between px-1 pb-1">
-            <div>
-              <h2 className="text-xs font-semibold text-white">Global Threat Sphere</h2>
-              <p className="font-mono text-[10px] text-[#7c94b8]">
-                Live sandbox vectors · {data.total_nodes} assets monitored
-              </p>
+            <div className="mt-3 flex items-start gap-3">
+              <div className="relative flex h-[62px] w-[62px] shrink-0 items-center justify-center border border-[#333333] bg-[#050505]">
+                <span className="hud-bracket-tl !h-2 !w-2 !border-t !border-l" />
+                <span className="hud-bracket-tr !h-2 !w-2 !border-t !border-r" />
+                <span className="hud-bracket-bl !h-2 !w-2 !border-b !border-l" />
+                <span className="hud-bracket-br !h-2 !w-2 !border-b !border-r" />
+                <Shield className="h-7 w-7 text-[#d4d4d4]" strokeWidth={1.4} />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1 font-mono text-[9px] text-[#9a9a9a]">
+                <p className="truncate text-[10px] font-bold tracking-[0.1em] text-white">
+                  {analystActor || "SOC-OPERATOR"}
+                </p>
+                <p>
+                  » POSTURE : <span className={posture === "CRITICAL" || posture === "ELEVATED" ? "text-[#cf4a3a]" : "text-white"}>{posture}</span>
+                </p>
+                <p>
+                  » HEALTH  : <span className="text-white">{formatNumber(data.network_health_score, 1)}%</span>
+                </p>
+                <p>
+                  » STREAM  : <span className={connectionState === "connected" ? "text-[#b7cfb9]" : "text-[#c98b4b]"}>{connectionState === "connected" ? "LIVE" : "SYNC"}</span>
+                </p>
+              </div>
             </div>
-            <Link
-              href="/network"
-              className="rounded-md border border-[#1e4a8c]/70 bg-[#0d1f3d]/80 px-2 py-1 font-mono text-[10px] text-[#7dd3fc] transition-colors hover:border-[#38bdf8] hover:text-white"
-            >
-              3D Twin →
-            </Link>
           </div>
-          <div className="relative z-10 flex-1">
-            <ThreatGlobe markers={globeMarkers} />
-          </div>
-        </section>
 
-        <section className={`${CARD_CLS} flex flex-col p-4 xl:col-span-4`}>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Recent Threats</h2>
-            <Link href="/detection" className="font-mono text-[11px] font-medium text-[#38bdf8] hover:underline">
-              View All →
-            </Link>
-          </div>
-          {recentThreatRows.length > 0 ? (
-            <div className="flex flex-1 flex-col justify-between divide-y divide-[#162b52]/80">
-              {recentThreatRows.map((item) => (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  className="flex items-center gap-3 rounded-lg px-1.5 py-2 transition-colors hover:bg-[#132544]/60"
-                >
-                  <ThreatRowIcon severity={item.severity} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-medium text-[#e8eef7]">{item.title}</p>
-                    <p className="font-mono text-[9px] uppercase text-[#7c94b8]">{item.severity}</p>
-                  </div>
-                  <span className="shrink-0 font-mono text-[10px] text-[#8ea7ca] tabular">
-                    {item.timestamp ? relativeTimeLabel(item.timestamp) : "—"}
-                  </span>
-                </Link>
-              ))}
+          {/* Agent / Environment Activity & Risk Matrix */}
+          <div className="p-4">
+            <h2 className="text-[12px] font-semibold text-white">Environment Activity</h2>
+            <div className="mt-2.5 grid grid-cols-3 gap-2 font-mono">
+              <div>
+                <p className="text-[9px] text-[#8a8a8a]">Detections</p>
+                <p className="mt-0.5 text-xl font-bold text-white tabular">{data.total_detections}</p>
+              </div>
+              <div>
+                <p className="text-[9px] text-[#8a8a8a]">Healthy</p>
+                <p className="mt-0.5 text-xl font-bold text-white tabular">{data.healthy_nodes}</p>
+              </div>
+              <div>
+                <p className="text-[9px] text-[#8a8a8a]">Incidents</p>
+                <p className={`mt-0.5 text-xl font-bold tabular ${data.active_incidents > 0 ? "text-[#cf4a3a]" : "text-white"}`}>
+                  {data.active_incidents}
+                </p>
+              </div>
             </div>
-          ) : (
-            <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[#1b3563] px-4 py-8 text-center font-mono text-[11px] text-[#7c94b8]">
-              No threats recorded in the {activeRangeLabel} window.
-            </div>
-          )}
-        </section>
 
-        <section className={`${CARD_CLS} flex flex-col p-4 xl:col-span-3`}>
-          <div className="mb-1 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Security Overview</h2>
-            <Badge value={posture} />
+            <div className="mt-3">
+              <RiskMatrixRows distribution={data.severity_distribution} />
+            </div>
+
+            <div className="mt-3 flex items-center justify-between border-t border-[#1e1e1e] pt-2.5 font-mono text-[9px] text-[#9a9a9a]">
+              <span>
+                MTTD <strong className="text-white">{formatDuration(data.mttd_seconds)}</strong>
+              </span>
+              <span>MTTR {formatDuration(data.mttr_seconds)}</span>
+            </div>
           </div>
-          <div className="flex flex-1 items-center justify-center">
-            <SecurityOverviewGauge
-              score={data.network_health_score}
-              postureLabel={posture}
+
+          {/* Brief Announcement (AI Executive Briefing) */}
+          <div className="flex flex-1 flex-col p-4">
+            <h2 className="text-[12px] font-semibold text-white">Brief Announcement..</h2>
+            <OrbitalBriefingDiagram
               exposureScore={exposureScore}
+              healthScore={data.network_health_score}
+              assets={data.total_nodes}
+              alerts={data.open_alerts ?? 0}
             />
+            {briefing ? (
+              <p className="mt-2.5 text-[10px] leading-relaxed text-[#b5b5b5]">
+                {briefing.headline}
+              </p>
+            ) : (
+              <p className="mt-2.5 text-[10px] text-[#7a7a7a]">
+                No executive briefing available for this window.
+              </p>
+            )}
           </div>
-        </section>
-      </div>
+        </aside>
 
-      {/* Row 3 — 2-Column Analytics (Threat Trends + Incident Distribution) */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <div className="xl:col-span-8">
-          <ThreatTrendsAreaChart
+        {/* CENTER VIEWPORT — Wireframe Globe · Target Callouts · Stepped Timeline */}
+        <section className="relative flex min-h-[480px] flex-col justify-between p-4">
+          {/* Top Bar inside center viewport: Bracketed Time-Range Selector */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#8a8a8a]">
+              Tactical Overview ·{" "}
+              <span className="text-[#cf4a3a]">
+                {exposureScore !== null ? `Exposure ${exposureScore.toFixed(1)}/100` : "Exposure —"}
+              </span>
+              <span className="ml-2 text-[#666666]">Window {activeRangeLabel}</span>
+            </div>
+
+            <div className="flex items-center gap-1" role="group" aria-label="Time range filter">
+              {TIME_RANGES.map((r) => {
+                const active = hours === r.hours;
+                return (
+                  <button
+                    key={r.label}
+                    type="button"
+                    onClick={() => setHours(r.hours)}
+                    aria-pressed={active}
+                    className={`relative px-2 py-1 font-mono text-[10px] font-medium transition-colors ${
+                      active
+                        ? "border-x border-[#cf4a3a] bg-[#161616] text-white"
+                        : "border border-[#262626] bg-[#0a0a0a] text-[#8a8a8a] hover:text-white"
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={refresh}
+                className="ml-1 border border-[#262626] bg-[#0a0a0a] p-1 text-[#8a8a8a] hover:border-[#555555] hover:text-white"
+                title="Refresh all telemetry"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Centerpiece Globe + Two Live Target Operation Callouts */}
+          <div className="relative my-2 grid flex-1 grid-cols-1 items-center gap-3 md:grid-cols-[200px_minmax(0,1fr)_200px]">
+            <div className="order-2 md:order-1">
+              {primaryTarget ? (
+                <TargetOperationCallout
+                  kicker="Target Operation ..."
+                  title={primaryTarget.code}
+                  detail={`${primaryTarget.name} (${primaryTarget.zone}) status is ${primaryTarget.status} with risk ${primaryTarget.risk_score.toFixed(1)} and ${primaryTarget.open_incidents} open incident(s).`}
+                  href={`/network?search=${encodeURIComponent(primaryTarget.code)}`}
+                />
+              ) : (
+                <TargetOperationCallout
+                  kicker="Target Operation ..."
+                  title="NOMINAL"
+                  detail={`All ${data.total_nodes} monitored sandbox assets are currently within nominal thresholds.`}
+                  href="/network"
+                />
+              )}
+            </div>
+
+            <div className="order-1 h-[310px] md:order-2 md:h-[340px]">
+              <TacticalGlobe markers={globeMarkers} />
+            </div>
+
+            <div className="order-3 md:text-right">
+              {secondaryTarget ? (
+                <TargetOperationCallout
+                  kicker="Target Operation"
+                  title={secondaryTarget.code}
+                  detail={`${secondaryTarget.summary} (${secondaryTarget.severity}).`}
+                  href={secondaryTarget.actionHref}
+                />
+              ) : (
+                <TargetOperationCallout
+                  kicker="Target Operation"
+                  title="STANDBY"
+                  detail="No active incident vector in the selected window."
+                  href="/simulation"
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Bottom Monochrome Bar Timeline */}
+          <TacticalBarTimeline
             data={data.threat_activity ?? []}
             windowLabel={activeRangeLabel}
           />
-        </div>
-        <div className="xl:col-span-4">
-          <IncidentDistributionDonut
-            distribution={data.severity_distribution}
-            totalActive={data.active_incidents}
-          />
-        </div>
-      </div>
-
-      {/* Secondary Live Operational Intelligence Section (below the fold) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <section className={`${CARD_CLS} flex flex-col border-l-2 border-l-[#38bdf8] p-4`}>
-          <div className="mb-2.5 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <BrainCircuit className="h-4 w-4 text-[#38bdf8]" />
-              <div>
-                <h2 className="text-sm font-semibold text-white">AI Executive Briefing</h2>
-                <p className="font-mono text-[9px] text-[#7c94b8]">Live state synthesis</p>
-              </div>
-            </div>
-            {briefing && <Badge value={briefing.posture} />}
-          </div>
-          {briefing ? (
-            <div className="flex flex-1 flex-col">
-              <p className="text-xs font-medium leading-relaxed text-[#e8eef7]">{briefing.headline}</p>
-              <ul className="mt-2.5 space-y-1.5 text-[10px] leading-relaxed text-[#9fb3d1]">
-                {briefing.findings.slice(0, 3).map((finding, index) => (
-                  <li key={index} className="border-l border-[#38bdf8]/45 pl-2">
-                    {finding}
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-auto border-t border-[#162b52] pt-2.5">
-                {briefing.recommended_actions.slice(0, 2).map((action, index) => (
-                  <Link
-                    key={index}
-                    href={action.href}
-                    className="flex items-center justify-between gap-2 py-1 text-[10px] text-[#cbd5e1] hover:text-[#7dd3fc]"
-                  >
-                    <span className="truncate">
-                      <span
-                        className={`mr-1.5 font-mono font-bold ${
-                          action.priority === "P1"
-                            ? "text-[#fb7185]"
-                            : action.priority === "P2"
-                              ? "text-[#fbbf24]"
-                              : "text-[#38bdf8]"
-                        }`}
-                      >
-                        {action.priority}
-                      </span>
-                      {action.label}
-                    </span>
-                    <ArrowUpRight className="h-3 w-3 shrink-0 text-[#7c94b8]" />
-                  </Link>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <p className="text-xs text-[#7c94b8]">No executive briefing available for this window.</p>
-          )}
         </section>
 
-        <section className={`${CARD_CLS} flex flex-col p-4`}>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Response Automation (SOAR)</h2>
-            <Link href="/response" className="font-mono text-[10px] text-[#38bdf8] hover:underline">
-              Console →
+        {/* RIGHT RAIL — Operations List (N) */}
+        <aside className="flex flex-col bg-[#0a0a0a]/95">
+          <div className="border-b border-[#242424] px-4 py-3">
+            <h2 className="text-[13px] font-semibold text-white">
+              Operations List ({data.active_incidents || operationsList.length})
+            </h2>
+            <p className="mt-0.5 font-mono text-[9px] text-[#8a8a8a]">
+              {data.total_detections} detections · {data.suppressed_duplicates ?? 0} suppressed ({activeRangeLabel})
+            </p>
+          </div>
+
+          <div className="flex-1 divide-y divide-[#1e1e1e] overflow-y-auto px-3 py-1 lg:max-h-[540px]">
+            {operationsList.length === 0 ? (
+              <div className="py-12 text-center font-mono text-[10px] text-[#7a7a7a]">
+                No operations recorded in {activeRangeLabel}.
+              </div>
+            ) : (
+              operationsList.map((op) => (
+                <div key={op.id} className="py-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-mono text-[9px] font-semibold text-[#d4d4d4]">
+                      Operation Code: <span className="text-[#cf4a3a]">{op.code}</span>
+                    </span>
+                    <span className="shrink-0 font-mono text-[8px] uppercase text-[#737373]">
+                      {op.timestamp ? formatTime(op.timestamp) : op.severity}
+                    </span>
+                  </div>
+                  <p className="mt-1 line-clamp-2 font-mono text-[10px] leading-snug text-[#a3a3a3]">
+                    {op.summary}
+                  </p>
+                  <div className="mt-2 flex items-center gap-2">
+                    <Link
+                      href={op.detailsHref}
+                      className="inline-flex h-6 items-center border border-[#383838] bg-[#121212] px-2.5 font-mono text-[9px] text-[#e5e5e5] transition-colors hover:border-[#666666]"
+                    >
+                      Details
+                    </Link>
+                    <Link
+                      href={op.actionHref}
+                      className="inline-flex h-6 flex-1 items-center justify-center border border-[#cf4a3a]/45 bg-[#1b1110] px-2 font-mono text-[9px] text-[#e3a098] transition-colors hover:border-[#cf4a3a] hover:bg-[#cf4a3a]/20 hover:text-white"
+                    >
+                      {op.actionLabel}
+                    </Link>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </aside>
+      </div>
+
+      {/* Secondary Live Tactical Strips (below the fold) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <section className="panel p-4">
+          <div className="mb-2.5 flex items-center justify-between border-b border-border pb-2">
+            <h2 className="panel-title">Zone Exposure Matrix</h2>
+            <Link href="/network" className="font-mono text-[9px] uppercase text-[#cf4a3a] hover:underline">
+              3D Twin »
+            </Link>
+          </div>
+          {exposureBreakdown && (
+            <div className="mb-3 grid grid-cols-2 gap-1.5 font-mono text-[10px] tabular">
+              <div className="flex justify-between border border-border bg-void px-2 py-1">
+                <span className="text-muted">Surface</span>
+                <span className="text-white">{exposureBreakdown.attack_surface}</span>
+              </div>
+              <div className="flex justify-between border border-border bg-void px-2 py-1">
+                <span className="text-muted">Compromise</span>
+                <span className="text-[#cf4a3a]">{exposureBreakdown.compromised_assets}</span>
+              </div>
+              <div className="flex justify-between border border-border bg-void px-2 py-1">
+                <span className="text-muted">Incidents</span>
+                <span className="text-white">{exposureBreakdown.active_incidents}</span>
+              </div>
+              <div className="flex justify-between border border-border bg-void px-2 py-1">
+                <span className="text-muted">Policy/Alerts</span>
+                <span className="text-muted">
+                  {(exposureBreakdown.policy_violations + exposureBreakdown.open_alerts).toFixed(1)}
+                </span>
+              </div>
+            </div>
+          )}
+          <ZoneExposurePanel zones={zones} />
+        </section>
+
+        <section className="panel flex flex-col p-4">
+          <div className="mb-2.5 flex items-center justify-between border-b border-border pb-2">
+            <h2 className="panel-title">Response Automation (SOAR)</h2>
+            <Link href="/response" className="font-mono text-[9px] uppercase text-[#cf4a3a] hover:underline">
+              Console »
             </Link>
           </div>
           <div className="flex flex-1 flex-col justify-between">
             {automation ? (
-              <div className="grid grid-cols-2 gap-2.5 font-mono text-xs tabular">
-                <div className="rounded-lg border border-[#162b52] bg-[#071122]/80 p-2.5">
-                  <span className="text-[9px] uppercase text-[#7c94b8]">Playbooks Active</span>
+              <div className="grid grid-cols-2 gap-2 font-mono text-xs tabular">
+                <div className="border border-border bg-void p-2.5">
+                  <span className="text-[9px] uppercase text-muted">Playbooks Active</span>
                   <p className="mt-1 text-lg font-semibold text-white">
                     {automation.playbooks_enabled}
-                    <span className="text-xs font-normal text-[#7c94b8]"> / {automation.playbooks_total}</span>
+                    <span className="text-xs font-normal text-muted"> / {automation.playbooks_total}</span>
                   </p>
                 </div>
-                <div className="rounded-lg border border-[#162b52] bg-[#071122]/80 p-2.5">
-                  <span className="text-[9px] uppercase text-[#7c94b8]">Pending Approval</span>
-                  <p
-                    className={`mt-1 text-lg font-semibold ${
-                      automation.pending_approvals > 0 ? "text-[#fbbf24]" : "text-[#4ade80]"
-                    }`}
-                  >
+                <div className="border border-border bg-void p-2.5">
+                  <span className="text-[9px] uppercase text-muted">Pending Approval</span>
+                  <p className={`mt-1 text-lg font-semibold ${automation.pending_approvals > 0 ? "text-[#cf4a3a]" : "text-white"}`}>
                     {automation.pending_approvals}
                   </p>
                 </div>
-                <div className="rounded-lg border border-[#162b52] bg-[#071122]/80 p-2.5">
-                  <span className="text-[9px] uppercase text-[#7c94b8]">Verified Executed</span>
-                  <p className="mt-1 text-lg font-semibold text-[#4ade80]">{automation.simulated_executed}</p>
+                <div className="border border-border bg-void p-2.5">
+                  <span className="text-[9px] uppercase text-muted">Verified Executed</span>
+                  <p className="mt-1 text-lg font-semibold text-white">{automation.simulated_executed}</p>
                 </div>
-                <div className="rounded-lg border border-[#162b52] bg-[#071122]/80 p-2.5">
-                  <span className="text-[9px] uppercase text-[#7c94b8]">Active Controls</span>
-                  <p className="mt-1 text-lg font-semibold text-[#38bdf8]">{automation.active_controls}</p>
+                <div className="border border-border bg-void p-2.5">
+                  <span className="text-[9px] uppercase text-muted">Active Controls</span>
+                  <p className="mt-1 text-lg font-semibold text-white">{automation.active_controls}</p>
                 </div>
               </div>
             ) : (
-              <p className="font-mono text-xs text-[#7c94b8]">
+              <p className="font-mono text-xs text-muted">
                 {p5Eff
                   ? `${p5Eff.executions_by_status.SIMULATED_EXECUTED ?? 0} executed · ${p5Eff.executions_by_status.PENDING_APPROVAL ?? 0} pending`
                   : "No automation data loaded."}
               </p>
             )}
-            <div className="mt-3 flex items-center justify-between border-t border-[#162b52] pt-2.5 font-mono text-[10px] text-[#7c94b8]">
+            <div className="mt-3 flex items-center justify-between border-t border-border pt-2 font-mono text-[9px] text-muted">
               <span>
                 {automation
                   ? `${automation.failed_actions} failed · ${automation.rolled_back_actions} rolled back`
@@ -584,7 +544,7 @@ export default function CommandCenterPage() {
                 <button
                   type="button"
                   onClick={() => setAuthModalOpen(true)}
-                  className="text-[#fbbf24] hover:underline"
+                  className="text-[#cf4a3a] hover:underline"
                 >
                   <KeyRound className="mr-1 inline h-3 w-3" /> Auth
                 </button>
@@ -593,214 +553,160 @@ export default function CommandCenterPage() {
           </div>
         </section>
 
-        <section className={`${CARD_CLS} flex flex-col p-4`}>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Simulation Engine Status</h2>
-            <Link href="/simulation" className="font-mono text-[10px] text-[#38bdf8] hover:underline">
-              Controls →
+        <section className="panel flex flex-col p-4">
+          <div className="mb-2.5 flex items-center justify-between border-b border-border pb-2">
+            <h2 className="panel-title">Simulation Engine Status</h2>
+            <Link href="/simulation" className="font-mono text-[9px] uppercase text-[#cf4a3a] hover:underline">
+              Controls »
             </Link>
           </div>
           <div className="flex flex-1 flex-col justify-between font-mono text-xs tabular">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] uppercase text-[#7c94b8]">Runtime State</span>
+                <span className="text-[9px] uppercase text-muted">Runtime State</span>
                 <Badge value={sim?.status ?? data.simulation_status} />
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[10px] uppercase text-[#7c94b8]">Active Scenario</span>
+                <span className="text-[9px] uppercase text-muted">Active Scenario</span>
                 <span className="max-w-[180px] truncate text-white">
                   {sim?.scenario ?? data.simulation_scenario ?? "normal"}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[10px] uppercase text-[#7c94b8]">Session UID</span>
-                <span className="text-[#38bdf8]">{sim?.session_uid ?? "—"}</span>
+                <span className="text-[9px] uppercase text-muted">Session UID</span>
+                <span className="text-[#d4d4d4]">{sim?.session_uid ?? "—"}</span>
               </div>
-              <div className="grid grid-cols-3 gap-2 pt-1.5">
-                <div className="rounded-lg border border-[#162b52] bg-[#071122]/80 p-2 text-center">
-                  <span className="block text-[9px] text-[#7c94b8]">TICKS</span>
+              <div className="grid grid-cols-3 gap-2 pt-1">
+                <div className="border border-border bg-void p-2 text-center">
+                  <span className="block text-[8px] text-muted">TICKS</span>
                   <span className="text-sm font-semibold text-white">{sim?.tick_count ?? 0}</span>
                 </div>
-                <div className="rounded-lg border border-[#162b52] bg-[#071122]/80 p-2 text-center">
-                  <span className="block text-[9px] text-[#7c94b8]">SPEED</span>
-                  <span className="text-sm font-semibold text-[#38bdf8]">{sim?.speed_multiplier ?? 1}x</span>
+                <div className="border border-border bg-void p-2 text-center">
+                  <span className="block text-[8px] text-muted">SPEED</span>
+                  <span className="text-sm font-semibold text-white">{sim?.speed_multiplier ?? 1}x</span>
                 </div>
-                <div className="rounded-lg border border-[#162b52] bg-[#071122]/80 p-2 text-center">
-                  <span className="block text-[9px] text-[#7c94b8]">ALERTS</span>
-                  <span className="text-sm font-semibold text-[#fbbf24]">{sim?.detections_created ?? 0}</span>
+                <div className="border border-border bg-void p-2 text-center">
+                  <span className="block text-[8px] text-muted">ALERTS</span>
+                  <span className="text-sm font-semibold text-[#cf4a3a]">{sim?.detections_created ?? 0}</span>
                 </div>
               </div>
             </div>
-            <div className="mt-3 flex items-center justify-between border-t border-[#162b52] pt-2.5">
-              <span className="truncate text-[10px] text-[#7c94b8]">
-                {sim?.active_stage ? `Stage: ${sim.active_stage}` : "Isolated synthetic sandbox"}
-              </span>
-              <Link href="/simulation" className="inline-flex items-center gap-1 text-[10px] text-[#7dd3fc] hover:underline">
-                <PlayCircle className="h-3 w-3" /> Launch
-              </Link>
-            </div>
+            <p className="mt-3 border-t border-border pt-2 text-[9px] text-muted">
+              {sim?.active_stage ? `Stage: ${sim.active_stage}` : "Isolated synthetic sandbox — zero external targets."}
+            </p>
           </div>
         </section>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <section className={`${CARD_CLS} p-4 xl:col-span-4`}>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Exposure &amp; Zone Risk</h2>
-            <Activity className="h-3.5 w-3.5 text-[#38bdf8]" />
+      {/* Compromised & High-Risk Assets Table */}
+      <section className="panel overflow-hidden">
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">Priority Assets Registry</h2>
+            <p className="mt-0.5 font-mono text-[9px] text-muted">Compromised and highest current risk</p>
           </div>
-          {exposureBreakdown && (
-            <div className="mb-3 grid grid-cols-2 gap-1.5 font-mono text-[10px] tabular">
-              <div className="flex justify-between rounded-lg border border-[#162b52] bg-[#071122]/80 px-2.5 py-1.5">
-                <span className="text-[#7c94b8]">Surface</span>
-                <span className="text-white">{exposureBreakdown.attack_surface}</span>
-              </div>
-              <div className="flex justify-between rounded-lg border border-[#162b52] bg-[#071122]/80 px-2.5 py-1.5">
-                <span className="text-[#7c94b8]">Compromise</span>
-                <span className="text-[#fb7185]">{exposureBreakdown.compromised_assets}</span>
-              </div>
-              <div className="flex justify-between rounded-lg border border-[#162b52] bg-[#071122]/80 px-2.5 py-1.5">
-                <span className="text-[#7c94b8]">Incidents</span>
-                <span className="text-[#fbbf24]">{exposureBreakdown.active_incidents}</span>
-              </div>
-              <div className="flex justify-between rounded-lg border border-[#162b52] bg-[#071122]/80 px-2.5 py-1.5">
-                <span className="text-[#7c94b8]">Policy / alerts</span>
-                <span className="text-[#38bdf8]">
-                  {(exposureBreakdown.policy_violations + exposureBreakdown.open_alerts).toFixed(1)}
-                </span>
-              </div>
-            </div>
-          )}
-          <ZoneExposurePanel zones={zones} />
-        </section>
-
-        <section className={`${CARD_CLS} overflow-hidden p-4 xl:col-span-8`}>
-          <div className="mb-3 flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-white">Compromised &amp; High-Risk Assets</h2>
-              <p className="font-mono text-[10px] text-[#7c94b8]">Live asset posture across monitored zones</p>
-            </div>
-            <Link href="/network" className="font-mono text-[10px] text-[#38bdf8] hover:underline">
-              Registry ({data.total_nodes}) →
-            </Link>
-          </div>
-          {topNodes.length === 0 ? (
-            <EmptyState message="No elevated-risk assets reported." />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Asset</th>
-                    <th>Zone</th>
-                    <th>Status</th>
-                    <th>Risk</th>
-                    <th>Inc / Det</th>
-                  </tr>
-                </thead>
-                <tbody className="font-mono text-[11px] tabular">
-                  {topNodes.map((n) => (
-                    <tr key={n.id}>
-                      <td>
-                        <Link
-                          href={`/network?search=${encodeURIComponent(n.code)}`}
-                          className="font-semibold text-[#38bdf8] hover:underline"
-                        >
-                          {n.code}
-                        </Link>
-                        <span className="block font-sans text-[10px] text-[#7c94b8]">{n.name}</span>
-                      </td>
-                      <td className="text-[10px] uppercase text-[#8ea7ca]">{n.zone}</td>
-                      <td>
-                        <Badge value={n.status} />
-                      </td>
-                      <td>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={
-                              n.risk_score >= 65
-                                ? "text-[#fb7185]"
-                                : n.risk_score >= 35
-                                  ? "text-[#fbbf24]"
-                                  : "text-[#4ade80]"
-                            }
-                          >
-                            {n.risk_score.toFixed(1)}
-                          </span>
-                          <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-[#071122] sm:block">
-                            <div
-                              className="h-full rounded-full"
-                              style={{
-                                width: `${Math.min(100, n.risk_score)}%`,
-                                backgroundColor:
-                                  n.risk_score >= 65 ? "#f43f5e" : n.risk_score >= 35 ? "#f59e0b" : "#22c55e",
-                              }}
-                            />
-                          </div>
+          <Link href="/network" className="font-mono text-[9px] uppercase text-[#cf4a3a] hover:underline">
+            Registry ({data.total_nodes}) »
+          </Link>
+        </div>
+        {topNodes.length === 0 ? (
+          <EmptyState message="No elevated-risk assets reported." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Asset</th>
+                  <th>Zone</th>
+                  <th>Status</th>
+                  <th>Risk</th>
+                  <th>Inc / Det</th>
+                </tr>
+              </thead>
+              <tbody className="font-mono text-[11px] tabular">
+                {topNodes.map((n) => (
+                  <tr key={n.id}>
+                    <td>
+                      <Link
+                        href={`/network?search=${encodeURIComponent(n.code)}`}
+                        className="font-semibold text-white hover:text-[#cf4a3a]"
+                      >
+                        {n.code}
+                      </Link>
+                      <span className="block text-[9px] text-muted">{n.name}</span>
+                    </td>
+                    <td className="text-[10px] uppercase text-muted">{n.zone}</td>
+                    <td>
+                      <Badge value={n.status} />
+                    </td>
+                    <td>
+                      <div className="flex items-center gap-2">
+                        <span className={n.risk_score >= 65 ? "text-[#cf4a3a]" : "text-white"}>
+                          {n.risk_score.toFixed(1)}
+                        </span>
+                        <div className="hidden h-1.5 w-14 bg-[#1d1d1d] sm:block">
+                          <div
+                            className="h-full"
+                            style={{
+                              width: `${Math.min(100, n.risk_score)}%`,
+                              backgroundColor: n.risk_score >= 65 ? "#cf4a3a" : "#9a9a9a",
+                            }}
+                          />
                         </div>
-                      </td>
-                      <td className="text-[#8ea7ca]">
-                        <span className="text-[#fb7185]">{n.open_incidents}</span> / {n.detections}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      </div>
+                      </div>
+                    </td>
+                    <td className="text-muted">
+                      <span className="text-[#cf4a3a]">{n.open_incidents}</span> / {n.detections}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
-      {/* Bottom Compact Module Rail */}
+      {/* Bottom Module Rail */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <Link
-          href="/network"
-          className={`${CARD_CLS} flex items-center justify-between px-4 py-3 transition-colors hover:border-[#2f80ed]/80`}
-        >
+        <Link href="/network" className="panel flex items-center justify-between px-4 py-3 transition-colors hover:border-[#cf4a3a]/60">
           <div className="flex items-center gap-2.5">
-            <Network className="h-4 w-4 text-[#38bdf8]" />
+            <Network className="h-4 w-4 text-[#d4d4d4]" />
             <div>
               <p className="text-xs font-semibold text-white">Digital Twin</p>
-              <p className="font-mono text-[10px] text-[#7c94b8]">
+              <p className="font-mono text-[9px] text-muted">
                 {data.healthy_nodes} healthy · {data.isolated_nodes} contained
               </p>
             </div>
           </div>
-          <ArrowUpRight className="h-3.5 w-3.5 text-[#7c94b8]" />
+          <ArrowUpRight className="h-3.5 w-3.5 text-muted" />
         </Link>
 
-        <Link
-          href="/threat-intel"
-          className={`${CARD_CLS} flex items-center justify-between px-4 py-3 transition-colors hover:border-[#2f80ed]/80`}
-        >
+        <Link href="/threat-intel" className="panel flex items-center justify-between px-4 py-3 transition-colors hover:border-[#cf4a3a]/60">
           <div className="flex items-center gap-2.5">
-            <ShieldAlert className="h-4 w-4 text-[#fbbf24]" />
+            <ShieldAlert className="h-4 w-4 text-[#cf4a3a]" />
             <div>
               <p className="text-xs font-semibold text-white">Threat Intelligence Centre</p>
-              <p className="font-mono text-[10px] text-[#7c94b8]">
+              <p className="font-mono text-[9px] text-muted">
                 {p5Iocs ? `${p5Iocs.pagination.total} normalized IOCs` : "IOCs & correlation"}
               </p>
             </div>
           </div>
-          <ArrowUpRight className="h-3.5 w-3.5 text-[#7c94b8]" />
+          <ArrowUpRight className="h-3.5 w-3.5 text-muted" />
         </Link>
 
-        <Link
-          href="/ml-explainability"
-          className={`${CARD_CLS} flex items-center justify-between px-4 py-3 transition-colors hover:border-[#2f80ed]/80`}
-        >
+        <Link href="/ml-explainability" className="panel flex items-center justify-between px-4 py-3 transition-colors hover:border-[#cf4a3a]/60">
           <div className="flex items-center gap-2.5">
-            <Sparkles className="h-4 w-4 text-[#a78bfa]" />
+            <Sparkles className="h-4 w-4 text-[#d4d4d4]" />
             <div>
               <p className="text-xs font-semibold text-white">ML Explainability Centre</p>
-              <p className="font-mono text-[10px] text-[#7c94b8]">
+              <p className="font-mono text-[9px] text-muted">
                 {mlStatus
                   ? `${mlStatus.active_model} (${mlStatus.is_fallback ? "fallback" : "active"})`
                   : "Calibration & risk bands"}
               </p>
             </div>
           </div>
-          <ArrowUpRight className="h-3.5 w-3.5 text-[#7c94b8]" />
+          <ArrowUpRight className="h-3.5 w-3.5 text-muted" />
         </Link>
       </div>
     </motion.div>

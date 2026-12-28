@@ -198,7 +198,7 @@ describe("Phase 6 operational modules & workflows", () => {
     await waitFor(() => expect(screen.getByText("42 normalized IOCs")).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole("button", { name: "1H" }));
-    await waitFor(() => expect(screen.getByText(/Window 1H/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText(/Window 1H/).length).toBeGreaterThanOrEqual(1));
   });
 
   it("renders Digital Twin page with segment filters and reachability trace", async () => {
