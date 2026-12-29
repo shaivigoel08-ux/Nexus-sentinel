@@ -5,7 +5,7 @@ const apiConfig = resolveApiConfig();
 export const API_BASE = apiConfig.baseUrl ?? "";
 export const API_DOCS_URL = apiConfig.docsUrl;
 export const API_CONFIG_ERROR = apiConfig.error;
-export const DEFAULT_TIMEOUT_MS = 15000;
+export const DEFAULT_TIMEOUT_MS = 45000;
 
 export class ApiError extends Error {
   status: number;
@@ -109,12 +109,25 @@ export async function apiGet<T>(
   signal?: AbortSignal,
   headers: Record<string, string> = {},
 ): Promise<T> {
-  const response = await safeFetch(buildUrl(path, params), {
+  const url = buildUrl(path, params);
+  const init: RequestInit = {
     method: "GET",
     headers: { Accept: "application/json", ...headers },
     cache: "no-store",
     signal,
-  });
+  };
+
+  let response: Response;
+  try {
+    response = await safeFetch(url, init);
+  } catch (err) {
+    // One silent retry on transient cold-start timeout for idempotent GET requests
+    if (err instanceof ApiError && err.status === 408 && !signal?.aborted) {
+      response = await safeFetch(url, init);
+    } else {
+      throw err;
+    }
+  }
   if (!response.ok) {
     throw new ApiError(response.status, await parseErrorDetail(response));
   }
