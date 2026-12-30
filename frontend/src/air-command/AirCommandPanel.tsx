@@ -27,6 +27,7 @@ import {
   type OverlayRuntimeState,
 } from "./HandOverlay";
 import { HolographicCalibrationExperience } from "./HolographicCalibrationExperience";
+import { DoomIntelligenceTab } from "./DoomIntelligenceTab";
 import {
   AIR_COMMAND_MODULES,
   DEFAULT_AIR_SETTINGS,
@@ -52,7 +53,7 @@ const WASM_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-r
 const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 
-type HudTab = "overview" | "camera" | "tracking" | "cursor" | "gestures" | "calibration" | "profiles";
+type HudTab = "voice" | "overview" | "camera" | "tracking" | "cursor" | "gestures" | "calibration" | "profiles";
 
 const INITIAL_DIAG: DiagnosticSnapshot = {
   brightness: 128,
@@ -177,7 +178,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
   const [size, setSize] = useState<{ w: number; h: number }>({ w: 396, h: 492 });
   const [minimized, setMinimized] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [activeTab, setActiveTab] = useState<HudTab>("overview");
+  const [activeTab, setActiveTab] = useState<HudTab>("voice");
   const [wizardOpen, setWizardOpen] = useState(false);
 
   // Camera devices & runtime telemetry
@@ -747,6 +748,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
         : "text-[#318BFF] border-[#318BFF]/40 bg-[#318BFF]/10";
 
   const TABS: Array<{ id: HudTab; label: string }> = [
+    { id: "voice", label: "Voice" },
     { id: "overview", label: "Over" },
     { id: "camera", label: "Cam" },
     { id: "tracking", label: "Track" },
@@ -822,7 +824,7 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
         {!minimized && (
           <>
             {/* Navigation Tabs */}
-            <div className="grid grid-cols-7 border-b border-[#2D335E] bg-[#060b0e] text-[9px]">
+            <div className="grid grid-cols-8 border-b border-[#2D335E] bg-[#060b0e] text-[8px]">
               {TABS.map((t) => (
                 <button
                   key={t.id}
@@ -873,6 +875,9 @@ export function AirCommandPanel({ onClose }: { onClose: () => void }) {
                   <button type="button" onClick={() => setAdaptiveAlert(null)} className="text-[#94a3b8] hover:text-white">×</button>
                 </div>
               )}
+
+              {/* VOICE — DOOM INTELLIGENCE */}
+              {activeTab === "voice" && <DoomIntelligenceTab lastInputSource="voice" />}
 
               {/* OVERVIEW */}
               {activeTab === "overview" && (

@@ -15,65 +15,119 @@ export function computeNetworkHealth(db) {
     const penalty = (row.avg_risk ?? 0) * 0.45 + (row.sus ?? 0) * 1.0 + (row.iso ?? 0) * 1.5 + crit * 3.0;
     return roundTo(Math.max(0, Math.min(100, 100 - penalty)), 2);
 }
-function buildTimeBuckets(db, hours) {
+function buildTimeBuckets(db, hours, filters) {
     const nowMs = Date.now();
     const isAll = hours <= 0;
     const effectiveHours = isAll ? 24 : hours;
     const bucketCount = effectiveHours === 1 ? 12 : effectiveHours <= 12 ? effectiveHours : effectiveHours <= 24 ? 12 : 14;
-    const bucketMs = isAll
-        ? Math.floor((24 * 3600_000) / bucketCount)
-        : Math.floor((effectiveHours * 3600_000) / bucketCount);
-    const startBase = nowMs - bucketCount * bucketMs;
     const buckets = [];
+    const nominalBucketMs = Math.floor((effectiveHours * 3600_000) / bucketCount);
+    const nominalStartMs = nowMs - bucketCount * nominalBucketMs;
+    const minIso = new Date(nominalStartMs).toISOString();
+    const evRows = (isAll
+        ? db.prepare("SELECT timestamp FROM telemetry_events").all()
+        : db.prepare("SELECT timestamp FROM telemetry_events WHERE timestamp >= ?").all(minIso));
+    const detConds = [];
+    const detArgs = [];
+    if (!isAll) {
+        detConds.push("detected_at >= ?");
+        detArgs.push(minIso);
+    }
+    if (filters?.severity) {
+        detConds.push("severity = ?");
+        detArgs.push(filters.severity.toUpperCase());
+    }
+    if (filters?.category) {
+        detConds.push("threat_category = ?");
+        detArgs.push(filters.category);
+    }
+    const detRows = db
+        .prepare(`SELECT detected_at, severity, suppressed_count FROM threat_detections ${detConds.length ? `WHERE ${detConds.join(" AND ")}` : ""}`)
+        .all(...detArgs);
+    const incidentConds = [];
+    const incidentArgs = [];
+    if (!isAll) {
+        incidentConds.push("i.created_at >= ?");
+        incidentArgs.push(minIso);
+    }
+    if (filters?.severity) {
+        incidentConds.push("i.severity = ?");
+        incidentArgs.push(filters.severity.toUpperCase());
+    }
+    if (filters?.category) {
+        incidentConds.push("d.threat_category = ?");
+        incidentArgs.push(filters.category);
+    }
+    const incidentRows = db
+        .prepare(`SELECT i.created_at, i.severity
+       FROM security_incidents i
+       LEFT JOIN threat_detections d ON d.id = i.detection_id
+       ${incidentConds.length ? `WHERE ${incidentConds.join(" AND ")}` : ""}`)
+        .all(...incidentArgs);
+    let startBase = nominalStartMs;
+    if (isAll) {
+        let oldestTime = Number.POSITIVE_INFINITY;
+        const considerTimestamp = (timestamp) => {
+            const timestampMs = Date.parse(timestamp);
+            if (Number.isFinite(timestampMs) && timestampMs < oldestTime)
+                oldestTime = timestampMs;
+        };
+        for (const row of evRows)
+            considerTimestamp(row.timestamp);
+        for (const row of detRows)
+            considerTimestamp(row.detected_at);
+        for (const row of incidentRows)
+            considerTimestamp(row.created_at);
+        if (Number.isFinite(oldestTime))
+            startBase = oldestTime;
+    }
+    const bucketMs = isAll
+        ? Math.max(1, Math.ceil((nowMs - startBase) / bucketCount))
+        : nominalBucketMs;
+    const rangeHours = (bucketMs * bucketCount) / 3600_000;
     for (let i = 0; i < bucketCount; i += 1) {
-        const startMs = startBase + i * bucketMs;
-        const d = new Date(startMs);
-        const label = effectiveHours === 1
-            ? `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`
-            : effectiveHours >= 168
-                ? `${String(d.getUTCMonth() + 1).padStart(2, "0")}/${String(d.getUTCDate()).padStart(2, "0")} ${String(d.getUTCHours()).padStart(2, "0")}h`
-                : `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+        const d = new Date(startBase + i * bucketMs);
+        const datePart = `${String(d.getUTCMonth() + 1).padStart(2, "0")}/${String(d.getUTCDate()).padStart(2, "0")}`;
+        const timePart = rangeHours >= 24
+            ? `${datePart} ${String(d.getUTCHours()).padStart(2, "0")}h`
+            : `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
         buckets.push({
-            hour: label,
-            startMs,
-            endMs: startMs + bucketMs,
+            hour: timePart,
             events: 0,
             detections: 0,
             critical_detections: 0,
             suppressed: 0,
+            incidents: 0,
+            critical_incidents: 0,
         });
     }
-    const minIso = new Date(startBase).toISOString();
-    const evRows = (isAll
-        ? db.prepare("SELECT timestamp FROM telemetry_events").all()
-        : db.prepare("SELECT timestamp FROM telemetry_events WHERE timestamp >= ?").all(minIso));
-    for (const r of evRows) {
-        const t = Date.parse(r.timestamp);
-        if (Number.isNaN(t))
-            continue;
-        const idx = Math.floor((t - startBase) / bucketMs);
-        if (idx >= 0 && idx < buckets.length)
-            buckets[idx].events += 1;
-        else if (isAll && t < startBase)
-            buckets[0].events += 1;
+    const incrementBucket = (timestamp, callback) => {
+        const timestampMs = Date.parse(timestamp);
+        if (!Number.isFinite(timestampMs))
+            return;
+        const idx = Math.floor((timestampMs - startBase) / bucketMs);
+        const bucket = buckets[idx >= 0 && idx < buckets.length ? idx : timestampMs < startBase ? 0 : buckets.length - 1];
+        callback(bucket);
+    };
+    for (const row of evRows) {
+        incrementBucket(row.timestamp, (bucket) => {
+            bucket.events += 1;
+        });
     }
-    const detRows = (isAll
-        ? db.prepare("SELECT detected_at, severity, suppressed_count FROM threat_detections").all()
-        : db
-            .prepare("SELECT detected_at, severity, suppressed_count FROM threat_detections WHERE detected_at >= ?")
-            .all(minIso));
-    for (const r of detRows) {
-        const t = Date.parse(r.detected_at);
-        if (Number.isNaN(t))
-            continue;
-        const idx = Math.floor((t - startBase) / bucketMs);
-        const target = idx >= 0 && idx < buckets.length ? buckets[idx] : isAll && t < startBase ? buckets[0] : null;
-        if (!target)
-            continue;
-        target.detections += 1;
-        if (r.severity === "CRITICAL" || r.severity === "HIGH")
-            target.critical_detections += 1;
-        target.suppressed += Number(r.suppressed_count ?? 0);
+    for (const row of detRows) {
+        incrementBucket(row.detected_at, (bucket) => {
+            bucket.detections += 1;
+            if (row.severity === "CRITICAL" || row.severity === "HIGH")
+                bucket.critical_detections += 1;
+            bucket.suppressed += Number(row.suppressed_count ?? 0);
+        });
+    }
+    for (const row of incidentRows) {
+        incrementBucket(row.created_at, (bucket) => {
+            bucket.incidents += 1;
+            if (row.severity === "CRITICAL")
+                bucket.critical_incidents += 1;
+        });
     }
     return buckets.map((b) => ({
         hour: b.hour,
@@ -81,21 +135,29 @@ function buildTimeBuckets(db, hours) {
         detections: b.detections,
         critical_detections: b.critical_detections,
         suppressed: b.suppressed,
+        incidents: b.incidents,
+        critical_incidents: b.critical_incidents,
     }));
 }
 function buildHourlyBuckets(db, hours = 12) {
     return buildTimeBuckets(db, hours).map(({ hour, events, detections }) => ({ hour, events, detections }));
 }
-export function computeMttdMttr(db, cutoffIso) {
-    const detSql = cutoffIso
-        ? `SELECT d.detected_at, t.timestamp AS event_ts
+export function computeMttdMttr(db, cutoffIso, endIso) {
+    const detConds = [];
+    const detArgs = [];
+    if (cutoffIso) {
+        detConds.push("d.detected_at >= ?");
+        detArgs.push(cutoffIso);
+    }
+    if (endIso) {
+        detConds.push("d.detected_at < ?");
+        detArgs.push(endIso);
+    }
+    const detSql = `SELECT d.detected_at, t.timestamp AS event_ts
        FROM threat_detections d
        JOIN telemetry_events t ON d.telemetry_event_id = t.id
-       WHERE d.detected_at >= ?`
-        : `SELECT d.detected_at, t.timestamp AS event_ts
-       FROM threat_detections d
-       JOIN telemetry_events t ON d.telemetry_event_id = t.id`;
-    const detPairs = (cutoffIso ? db.prepare(detSql).all(cutoffIso) : db.prepare(detSql).all());
+       ${detConds.length ? `WHERE ${detConds.join(" AND ")}` : ""}`;
+    const detPairs = db.prepare(detSql).all(...detArgs);
     const detectDeltas = [];
     for (const row of detPairs) {
         const delta = (Date.parse(row.detected_at) - Date.parse(row.event_ts)) / 1000;
@@ -105,30 +167,38 @@ export function computeMttdMttr(db, cutoffIso) {
     }
     const mttdSeconds = detectDeltas.length > 0 ? roundTo(detectDeltas.reduce((a, b) => a + b, 0) / detectDeltas.length, 2) : null;
     // MTTR: earliest response action executed/decided after incident creation
-    const legSql = cutoffIso
-        ? `SELECT i.created_at, MIN(r.executed_at) AS responded_at
+    const responseConds = ["r.executed_at IS NOT NULL", "r.status = 'executed'"];
+    const responseArgs = [];
+    if (cutoffIso) {
+        responseConds.push("i.created_at >= ?");
+        responseArgs.push(cutoffIso);
+    }
+    if (endIso) {
+        responseConds.push("i.created_at < ?");
+        responseArgs.push(endIso);
+    }
+    const legSql = `SELECT i.created_at, MIN(r.executed_at) AS responded_at
        FROM security_incidents i
        JOIN response_actions r ON r.incident_id = i.id
-       WHERE r.executed_at IS NOT NULL AND r.status = 'executed' AND i.created_at >= ?
-       GROUP BY i.id`
-        : `SELECT i.created_at, MIN(r.executed_at) AS responded_at
-       FROM security_incidents i
-       JOIN response_actions r ON r.incident_id = i.id
-       WHERE r.executed_at IS NOT NULL AND r.status = 'executed'
+       WHERE ${responseConds.join(" AND ")}
        GROUP BY i.id`;
-    const legPairs = (cutoffIso ? db.prepare(legSql).all(cutoffIso) : db.prepare(legSql).all());
-    const p5Sql = cutoffIso
-        ? `SELECT i.created_at, MIN(e.executed_at) AS responded_at
+    const legPairs = db.prepare(legSql).all(...responseArgs);
+    const p5ResponseConds = ["e.executed_at IS NOT NULL", "e.status = 'SIMULATED_EXECUTED'"];
+    const p5ResponseArgs = [];
+    if (cutoffIso) {
+        p5ResponseConds.push("i.created_at >= ?");
+        p5ResponseArgs.push(cutoffIso);
+    }
+    if (endIso) {
+        p5ResponseConds.push("i.created_at < ?");
+        p5ResponseArgs.push(endIso);
+    }
+    const p5Sql = `SELECT i.created_at, MIN(e.executed_at) AS responded_at
        FROM phase5_incidents i
        JOIN phase5_response_executions e ON e.incident_id = i.id
-       WHERE e.executed_at IS NOT NULL AND e.status = 'SIMULATED_EXECUTED' AND i.created_at >= ?
-       GROUP BY i.id`
-        : `SELECT i.created_at, MIN(e.executed_at) AS responded_at
-       FROM phase5_incidents i
-       JOIN phase5_response_executions e ON e.incident_id = i.id
-       WHERE e.executed_at IS NOT NULL AND e.status = 'SIMULATED_EXECUTED'
+       WHERE ${p5ResponseConds.join(" AND ")}
        GROUP BY i.id`;
-    const p5Pairs = (cutoffIso ? db.prepare(p5Sql).all(cutoffIso) : db.prepare(p5Sql).all());
+    const p5Pairs = db.prepare(p5Sql).all(...p5ResponseArgs);
     const responseDeltas = [];
     for (const row of [...legPairs, ...p5Pairs]) {
         const delta = (Date.parse(row.responded_at) - Date.parse(row.created_at)) / 1000;
@@ -598,23 +668,35 @@ export function buildAnalyticsOverview(db, filters) {
             .prepare("SELECT COUNT(*) as c FROM security_incidents WHERE node_id = ? AND status IN ('open', 'investigating', 'contained')")
             .get(n.node_id).c,
     }));
-    const approvals = db.prepare("SELECT COUNT(*) as c FROM response_actions WHERE action_type = 'isolate_node' AND status = 'executed'").get().c +
-        db.prepare("SELECT COUNT(*) as c FROM phase5_response_executions WHERE status = 'SIMULATED_EXECUTED'").get().c;
-    const rejections = db.prepare("SELECT COUNT(*) as c FROM response_actions WHERE status = 'rejected'").get().c +
-        db.prepare("SELECT COUNT(*) as c FROM phase5_response_executions WHERE status = 'REJECTED'").get().c;
-    const recoveries = db.prepare("SELECT COUNT(*) as c FROM response_actions WHERE action_type = 'recover_node' AND status = 'executed'").get().c +
-        db.prepare("SELECT COUNT(*) as c FROM phase5_response_executions WHERE action_type = 'restore_asset' AND status = 'SIMULATED_EXECUTED'").get().c;
-    const failedActions = db.prepare("SELECT COUNT(*) as c FROM phase5_response_executions WHERE status = 'FAILED'").get().c;
-    const rolledBackActions = db.prepare("SELECT COUNT(*) as c FROM phase5_response_executions WHERE status = 'ROLLED_BACK'").get().c;
-    const playbookRuns = db.prepare("SELECT COUNT(*) as c FROM soar_playbook_runs").get().c;
-    const auditEvents = db.prepare("SELECT COUNT(*) as c FROM audit_logs").get().c +
-        db.prepare("SELECT COUNT(*) as c FROM phase5_audit_events").get().c;
+    const countInWindow = (table, timestampColumn, conditions = []) => {
+        const where = [...conditions];
+        const params = [];
+        if (cutoffIso) {
+            where.push(`${timestampColumn} >= ?`);
+            params.push(cutoffIso);
+        }
+        return db
+            .prepare(`SELECT COUNT(*) as c FROM ${table} ${where.length ? `WHERE ${where.join(" AND ")}` : ""}`)
+            .get(...params).c;
+    };
+    const approvals = countInWindow("response_actions", "requested_at", ["status = 'executed'"]) +
+        countInWindow("phase5_response_executions", "requested_at", ["status = 'SIMULATED_EXECUTED'"]);
+    const rejections = countInWindow("response_actions", "requested_at", ["status = 'rejected'"]) +
+        countInWindow("phase5_response_executions", "requested_at", ["status = 'REJECTED'"]);
+    const recoveries = countInWindow("response_actions", "requested_at", ["action_type = 'recover_node'", "status = 'executed'"]) +
+        countInWindow("phase5_response_executions", "requested_at", ["action_type = 'restore_asset'", "status = 'SIMULATED_EXECUTED'"]);
+    const failedActions = countInWindow("response_actions", "requested_at", ["status = 'failed'"]) +
+        countInWindow("phase5_response_executions", "requested_at", ["status = 'FAILED'"]);
+    const rolledBackActions = countInWindow("response_actions", "requested_at", ["status = 'rolled_back'"]) +
+        countInWindow("phase5_response_executions", "requested_at", ["status = 'ROLLED_BACK'"]);
+    const playbookRuns = countInWindow("soar_playbook_runs", "started_at");
+    const auditEvents = countInWindow("audit_logs", "timestamp") + countInWindow("phase5_audit_events", "created_at");
     const timing = computeMttdMttr(db, cutoffIso);
     const totalNodes = db.prepare("SELECT COUNT(*) as c FROM network_nodes").get().c;
     const totalTelemetry = (cutoffIso
         ? db.prepare("SELECT COUNT(*) as c FROM telemetry_events WHERE timestamp >= ?").get(cutoffIso)
         : db.prepare("SELECT COUNT(*) as c FROM telemetry_events").get());
-    const buckets = buildTimeBuckets(db, hours);
+    const buckets = buildTimeBuckets(db, hours, { severity: filters?.severity, category: filters?.category });
     const netHealth = computeNetworkHealth(db);
     const tpCount = Math.max(0, detStats.c - detStats.fp_count);
     const totalRawAlerts = detStats.c + detStats.suppressed;
@@ -622,7 +704,7 @@ export function buildAnalyticsOverview(db, filters) {
     const detRatePct = telAnomTotal.c > 0 ? roundTo(Math.min(100, (tpCount / telAnomTotal.c) * 100), 1) : null;
     const fpRatePct = detStats.c > 0 ? roundTo((detStats.fp_count / detStats.c) * 100, 1) : 0;
     const suppressionRatioPct = totalRawAlerts > 0 ? roundTo((detStats.suppressed / totalRawAlerts) * 100, 1) : 0;
-    const execAttempts = approvals + failedActions;
+    const execAttempts = approvals + rejections + failedActions;
     const simRuns = db.prepare("SELECT id, session_uid, scenario, status, seed, tick_count, events_processed, detections_created, incidents_created, evaluation_report_json FROM simulation_sessions ORDER BY id DESC LIMIT 20").all().map((r) => {
         const rep = parseJsonSafe(r.evaluation_report_json, {});
         return {
@@ -700,11 +782,13 @@ export function buildAnalyticsOverview(db, filters) {
         category_distribution: catRows.map(({ category, count }) => ({ category, count })),
         network_health_history: buckets.map((h) => ({
             hour: h.hour,
-            health_score: roundTo(Math.max(30, Math.min(100, 100 - h.detections * 3.5 - h.critical_detections * 4)), 1),
-            exposure_score: roundTo(Math.min(100, h.detections * 6 + h.critical_detections * 10), 1),
+            health_score: roundTo(Math.max(0, Math.min(100, 100 - h.detections * 3.5 - h.critical_detections * 4 - h.incidents * 3 - h.critical_incidents * 5)), 1),
+            exposure_score: roundTo(Math.min(100, h.detections * 6 + h.critical_detections * 10 + h.incidents * 6 + h.critical_incidents * 10), 1),
             events: h.events,
             detections: h.detections,
             critical_detections: h.critical_detections,
+            incidents: h.incidents,
+            critical_incidents: h.critical_incidents,
         })),
         response_performance: {
             approvals,

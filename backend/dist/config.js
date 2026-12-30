@@ -22,5 +22,8 @@ export function loadSettings() {
         llmEnabled: process.env.LLM_ENABLED === "true",
         openaiApiKey: (process.env.OPENAI_API_KEY ?? "").trim(),
         openaiModel: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
+        elevenlabsApiKey: (process.env.ELEVENLABS_API_KEY ?? "").trim(),
+        elevenlabsVoiceId: (process.env.ELEVENLABS_VOICE_ID ?? "UgBBYS2sOqTuMpoF3BR0").trim(),
+        elevenlabsModelId: (process.env.ELEVENLABS_MODEL_ID ?? "eleven_multilingual_v2").trim(),
     };
 }

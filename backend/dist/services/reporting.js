@@ -204,7 +204,8 @@ export function buildIncidentReport(db, idOrUid) {
         : undefined;
     const detections = db
         .prepare(`SELECT d.*, n.code AS src_code, dn.code AS dst_code, dn.name AS dst_name, dn.zone AS dst_zone, dn.status AS dst_status,
-              dn.criticality AS dst_crit, dn.synthetic_ip AS dst_ip, dn.risk_score AS dst_risk, dn.node_type AS dst_type,
+              dn.criticality AS dst_crit, dn.exposure AS dst_exposure, dn.synthetic_ip AS dst_ip,
+              dn.risk_score AS dst_risk, dn.node_type AS dst_type, dn.monitoring_level AS dst_monitoring_level,
               t.event_uid AS tel_uid, t.timestamp AS tel_ts, t.protocol AS tel_proto, t.destination_port AS tel_port,
               t.synthetic_label, t.scenario_tag, t.auth_failures, t.connection_frequency, t.bytes_out_ratio, t.cpu_utilization
        FROM threat_detections d
@@ -261,12 +262,12 @@ export function buildIncidentReport(db, idOrUid) {
                 name: String(d.dst_name ?? d.dst_code),
                 node_type: String(d.dst_type ?? "unknown"),
                 zone: String(d.dst_zone ?? "unknown"),
-                criticality: Number(d.dst_crit ?? 3),
-                exposure: 0,
+                criticality: Number(d.dst_crit),
+                exposure: Number(d.dst_exposure),
                 synthetic_ip: String(d.dst_ip ?? ""),
                 current_status: String(d.dst_status ?? "healthy"),
                 risk_score: Number(d.dst_risk ?? 0),
-                monitoring_level: "standard",
+                monitoring_level: String(d.dst_monitoring_level),
             });
         }
     }
@@ -320,9 +321,9 @@ export function buildIncidentReport(db, idOrUid) {
     chronology.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
     // Attack classification & MITRE mapping
     const primaryDet = detections[0];
-    const threatCategory = String(primaryDet?.threat_category ?? "Anomalous network behavior");
+    const threatCategory = primaryDet?.threat_category ? String(primaryDet.threat_category) : null;
     const scenarioTag = primaryDet?.scenario_tag ? String(primaryDet.scenario_tag) : null;
-    const mitre = deriveMitreTechniques({ title: String(inc.title), threatCategory, scenarioTag });
+    const mitre = deriveMitreTechniques({ title: String(inc.title), threatCategory: threatCategory ?? "", scenarioTag });
     const matchedRules = Array.from(new Map(detections.flatMap((d) => parseJsonSafe(d.matched_rules_json, []).map((mr) => [mr.rule_uid, mr]))).values());
     // Business impact assessment derived strictly from Digital Twin reachability & criticality
     const blast = buildBlastRadius(db, String(inc.node_code));
@@ -341,7 +342,7 @@ export function buildIncidentReport(db, idOrUid) {
             status: String(a.status),
             actor: String(a.actor),
             timestamp: String(a.executed_at ?? a.requested_at),
-            detail: a.approval_note ? String(a.approval_note) : "Recorded legacy response action",
+            detail: a.approval_note ? String(a.approval_note) : "",
             state_diff: [],
         })),
         ...p5Execs.map((e) => ({
@@ -362,48 +363,21 @@ export function buildIncidentReport(db, idOrUid) {
     const execSummary = [
         `Incident ${inc.incident_uid} (${inc.severity}, status: ${inc.status}) was recorded on synthetic asset ${inc.node_code} (${inc.zone}, criticality ${inc.criticality}/5) at ${inc.created_at}.`,
         firstDet
-            ? `Primary detection ${firstDet.detection_uid} classified "${threatCategory}" with risk score ${inc.risk_score}/100 and confidence ${Math.round(Number(firstDet.confidence) * 100)}%.`
+            ? `Primary detection ${firstDet.detection_uid} classified "${threatCategory ?? "no category recorded"}" with risk score ${inc.risk_score}/100 and confidence ${Math.round(Number(firstDet.confidence) * 100)}%.`
             : `Risk score assessed at ${inc.risk_score}/100 from stored incident state.`,
         actionsPerformed.length > 0
             ? `${actionsPerformed.length} defensive action record(s) exist (${actionsPerformed.filter((a) => a.status === "executed" || a.status === "SIMULATED_EXECUTED").length} executed).`
             : `No defensive response actions have been executed against this incident yet.`,
         `Current asset status is "${inc.node_status}"; recovery verified: ${recoveredVerified ? "YES" : "NO"}.`,
     ].join(" ");
-    const recommendations = recsRaw.length > 0
-        ? recsRaw.map((r) => ({
-            title: String(r.title),
-            action_type: String(r.action_type),
-            rationale: String(r.rationale),
-            expected_impact: String(r.expected_impact),
-            priority: Number(r.priority),
-            approval_status: String(r.approval_status),
-        }))
-        : [
-            ...(inc.node_status !== "isolated" && inc.node_status !== "quarantined" && inc.node_status !== "healthy"
-                ? [
-                    {
-                        title: `Review isolation for ${inc.node_code}`,
-                        action_type: "isolate_node",
-                        rationale: `Asset status remains '${inc.node_status}' with ${openAlertsRemaining} open alert(s).`,
-                        expected_impact: "Blocks lateral reachability across active links.",
-                        priority: 1,
-                        approval_status: "pending",
-                    },
-                ]
-                : []),
-            ...(connStats.prohibited_links > 0
-                ? [
-                    {
-                        title: `Remediate ${connStats.prohibited_links} prohibited segmentation link(s)`,
-                        action_type: "apply_firewall_rule",
-                        rationale: "Stored topology shows prohibited cross-zone connections attached to primary asset.",
-                        expected_impact: "Reduces lateral exposure surface.",
-                        priority: 2,
-                        approval_status: "pending",
-                    },
-                ]
-                : []),
-        ];
+    const recommendations = recsRaw.map((r) => ({
+        title: String(r.title),
+        action_type: String(r.action_type),
+        rationale: String(r.rationale),
+        expected_impact: String(r.expected_impact),
+        priority: Number(r.priority),
+        approval_status: String(r.approval_status),
+    }));
     return {
         report_uid: `RPT-${String(inc.incident_uid)}`,
         generated_at: utcNowIso(),
@@ -435,7 +409,7 @@ export function buildIncidentReport(db, idOrUid) {
                 severity: String(d.severity),
                 rule_uid: d.rule_uid ? String(d.rule_uid) : null,
                 rule_name: d.rule_name ? String(d.rule_name) : null,
-                risk_score: Number(d.risk_score ?? 50),
+                risk_score: d.risk_score !== null && d.risk_score !== undefined ? Number(d.risk_score) : null,
                 confidence: Number(d.confidence),
                 suppressed_count: Number(d.suppressed_count ?? 0),
                 alert_status: String(d.alert_status ?? "open"),
@@ -485,6 +459,34 @@ export function buildIncidentReport(db, idOrUid) {
 export function incidentReportToCsv(report) {
     const rows = [
         ["executive_summary", report.incident.incident_uid, report.incident.severity, report.incident.status, report.executive_summary],
+        [
+            "incident_metadata",
+            report.incident.incident_uid,
+            report.incident.created_at,
+            report.incident.closed_at ?? "",
+            `title=${report.incident.title}; risk=${report.incident.risk_score}; analyst_decision=${report.incident.analyst_decision ?? "not recorded"}`,
+        ],
+        [
+            "attack_classification",
+            report.attack_classification.threat_category ?? "not recorded",
+            report.attack_classification.severity,
+            report.attack_classification.source_type,
+            `scenario=${report.attack_classification.scenario_tag ?? "not recorded"}; risk=${report.attack_classification.risk_score}`,
+        ],
+        ...report.attack_classification.mitre_techniques.map((m) => [
+            "attack_technique",
+            m.technique_id,
+            m.name,
+            m.tactic,
+            m.evidence_basis,
+        ]),
+        [
+            "business_impact",
+            report.business_impact_assessment.impact_level,
+            report.business_impact_assessment.primary_zone,
+            report.business_impact_assessment.primary_asset_criticality,
+            report.business_impact_assessment.rationale,
+        ],
         ...report.affected_assets.map((a) => [
             "affected_asset",
             a.code,
@@ -492,12 +494,26 @@ export function incidentReportToCsv(report) {
             a.current_status,
             `role=${a.role}; criticality=${a.criticality}; risk=${a.risk_score}; ip=${a.synthetic_ip}`,
         ]),
+        ...report.business_impact_assessment.reachable_critical_databases.map((d) => [
+            "reachable_critical_asset",
+            d.target_code,
+            d.target_name,
+            d.min_hops,
+            d.sample_path.join(" -> "),
+        ]),
         ...report.evidence.detections.map((d) => [
             "evidence_detection",
             d.detection_uid,
             d.severity,
             d.alert_status,
             `rule=${d.rule_uid ?? d.rule_name}; origin=${d.originating_event_uid}; risk=${d.risk_score}; conf=${d.confidence}; ${d.explanation}`,
+        ]),
+        ...report.evidence.ioc_correlations.map((c) => [
+            "evidence_ioc",
+            c.indicator_uid ?? c.correlation_uid,
+            c.match_type,
+            c.matched_field,
+            `value=${c.matched_value ?? "not recorded"}; score=${c.correlation_score}`,
         ]),
         ...report.incident_chronology.map((c) => [
             "chronology",
@@ -513,6 +529,13 @@ export function incidentReportToCsv(report) {
             a.status,
             `target=${a.target}; actor=${a.actor}; ${a.detail}`,
         ]),
+        [
+            "recovery_status",
+            report.recovery_status.incident_status,
+            report.recovery_status.node_status,
+            report.recovery_status.recovered_verified ? "verified" : "not_verified",
+            `active_links=${report.recovery_status.active_links}; blocked_links=${report.recovery_status.blocked_links}; open_alerts=${report.recovery_status.open_alerts_remaining}; closed_at=${report.recovery_status.closed_at ?? "not closed"}`,
+        ],
         ...report.recommendations.map((r) => [
             "recommendation",
             `P${r.priority}`,
@@ -541,7 +564,7 @@ export function incidentReportToPdf(report) {
             {
                 heading: "2. Attack Classification",
                 lines: [
-                    `Category: ${report.attack_classification.threat_category}  |  Source: ${report.attack_classification.source_type}`,
+                    `Category: ${report.attack_classification.threat_category ?? "No linked category recorded"}  |  Source: ${report.attack_classification.source_type}`,
                     `MITRE ATT&CK: ${report.attack_classification.mitre_techniques.map((m) => `${m.technique_id} ${m.name} (${m.tactic})`).join("; ") || "None"}`,
                     `Matched Rules: ${report.attack_classification.matched_rules.map((r) => `${r.rule_uid} ${r.rule_name}`).join("; ") || "None"}`,
                 ],
@@ -563,13 +586,16 @@ export function incidentReportToPdf(report) {
             {
                 heading: "5. Incident Chronology",
                 lines: report.incident_chronology.length > 0
-                    ? report.incident_chronology.slice(0, 24).map((c) => `- [${c.timestamp}] (${c.source}) ${c.actor}: ${c.detail}`)
+                    ? report.incident_chronology.map((c) => `- [${c.timestamp}] (${c.source}) ${c.actor}: ${c.detail}`)
                     : ["No chronology records found."],
             },
             {
                 heading: "6. Evidence",
                 lines: [
                     ...report.evidence.detections.map((d) => `- ${d.detection_uid} (origin ${d.originating_event_uid ?? "n/a"}) | risk=${d.risk_score} | conf=${Math.round(d.confidence * 100)}% | +${d.suppressed_count} suppressed | ${d.explanation}`),
+                    ...(report.evidence.detections.length === 0 && report.evidence.ioc_correlations.length === 0
+                        ? ["No linked detection or IOC evidence records."]
+                        : []),
                     ...report.evidence.ioc_correlations.map((c) => `- IOC ${c.indicator_uid ?? c.correlation_uid}: ${c.matched_field}=${c.matched_value} (${c.match_type}, score=${c.correlation_score})`),
                 ],
             },
@@ -591,7 +617,7 @@ export function incidentReportToPdf(report) {
                 heading: "9. Recommendations",
                 lines: report.recommendations.length > 0
                     ? report.recommendations.map((r) => `- [P${r.priority} / ${r.approval_status}] ${r.title}: ${r.rationale}`)
-                    : ["No additional pending recommendations recorded."],
+                    : ["No recommendation records are attached to this incident."],
             },
         ],
     });
@@ -607,6 +633,12 @@ export function analyticsOverviewToCsv(data) {
         ["summary", "mttd_seconds", data.response_performance.mttd_seconds ?? "N/A", `samples=${data.response_performance.mttd_samples}`],
         ["summary", "mttr_seconds", data.response_performance.mttr_seconds ?? "N/A", `samples=${data.response_performance.mttr_samples}`],
         ...data.category_distribution.map((c) => ["category_distribution", c.category, c.count, ""]),
+        ...data.severity_distribution.map((s) => [
+            "detection_severity",
+            s.severity,
+            s.count,
+            "",
+        ]),
         ...data.incident_severity_analysis.map((s) => [
             "incident_severity",
             s.severity,
@@ -619,11 +651,36 @@ export function analyticsOverviewToCsv(data) {
             n.risk_score,
             `zone=${n.zone}; status=${n.status}; detections=${n.detections}; open_incidents=${n.open_incidents}`,
         ]),
+        ...data.detection_performance.by_rule.map((r) => [
+            "detection_rule_performance",
+            r.rule_uid,
+            r.hits,
+            `name=${r.name}; engine=${r.rule_type}; false_positives=${r.fp_count}; suppressed=${r.suppressed}`,
+        ]),
+        ...data.false_positive_analysis.by_category.map((c) => [
+            "false_positive_category",
+            c.category,
+            c.false_positives,
+            `total=${c.total}; rate_pct=${c.fp_rate_pct}`,
+        ]),
         ...data.threat_trends.map((t) => [
             "historical_trend",
             t.hour,
             t.detections,
             `telemetry=${t.events}; critical=${t.critical_detections ?? 0}`,
+        ]),
+        ...data.network_health_history.map((h) => [
+            "posture_index",
+            h.hour,
+            h.health_score,
+            `exposure_index=${h.exposure_score}; detections=${h.detections}; incidents=${h.incidents ?? 0}; critical_incidents=${h.critical_incidents ?? 0}`,
+        ]),
+        ...data.simulation_runs.map((run) => [
+            "simulation_run",
+            run.session_uid,
+            run.scenario,
+            run.status,
+            `seed=${run.seed}; events=${run.events_processed}; detections=${run.detections_created}; incidents=${run.incidents_created}; defense_score=${run.defense_score ?? "N/A"}; outcome=${run.outcome ?? "not recorded"}`,
         ]),
     ];
     return toCsv(["section", "metric_or_entity", "value", "notes"], rows);
@@ -652,6 +709,7 @@ export function analyticsOverviewToPdf(data) {
                     `True Positives: ${data.detection_performance.true_positives}  |  False Positives: ${data.detection_performance.false_positives}  |  Precision: ${data.detection_performance.precision_pct ?? "N/A"}%`,
                     `Detection Rate: ${data.detection_performance.detection_rate_pct ?? "N/A"}%  |  Duplicates Suppressed: ${data.detection_performance.suppressed_duplicates} (${data.detection_performance.suppression_ratio_pct}%)`,
                     `False-Positive Rate: ${data.false_positive_analysis.false_positive_rate_pct}%`,
+                    ...data.false_positive_analysis.by_category.map((c) => `- ${c.category}: ${c.false_positives}/${c.total} false positives (${c.fp_rate_pct}%)`),
                 ],
             },
             {
@@ -676,6 +734,16 @@ export function analyticsOverviewToPdf(data) {
                     `Containment Success Rate: ${data.response_performance.containment_success_rate_pct ?? "N/A"}%  |  Audit Events: ${data.response_performance.audit_events}`,
                 ],
             },
+            {
+                heading: "Security Posture Index (derived from stored activity)",
+                lines: data.network_health_history.map((h) => `- ${h.hour}: posture index=${h.health_score}, exposure index=${h.exposure_score}, telemetry=${h.events}, detections=${h.detections}, incidents=${h.incidents ?? 0}`),
+            },
+            {
+                heading: "Stored Simulation Sessions",
+                lines: data.simulation_runs.length > 0
+                    ? data.simulation_runs.map((run) => `- ${run.session_uid} (${run.scenario}, ${run.status}, seed=${run.seed}): events=${run.events_processed}, detections=${run.detections_created}, incidents=${run.incidents_created}, defense=${run.defense_score ?? "N/A"}, outcome=${run.outcome ?? "not recorded"}`)
+                    : ["No simulation session records are available."],
+            },
         ],
     });
 }
@@ -684,16 +752,21 @@ function summarizePeriod(db, startIso, endIso) {
     const detAgg = db
         .prepare(`SELECT COUNT(*) as c,
               COALESCE(AVG(confidence), 0) as mean_conf,
-              COALESCE(SUM(CASE WHEN COALESCE(alert_status, 'open') = 'dismissed' THEN 1 ELSE 0 END), 0) as fp,
+              COALESCE(SUM(CASE WHEN t.synthetic_label = 'normal' OR COALESCE(d.alert_status, 'open') = 'dismissed' THEN 1 ELSE 0 END), 0) as fp,
               COALESCE(SUM(suppressed_count), 0) as suppressed,
-              COALESCE(SUM(CASE WHEN severity IN ('CRITICAL', 'HIGH') THEN 1 ELSE 0 END), 0) as high_crit
-       FROM threat_detections WHERE detected_at >= ? AND detected_at < ?`)
+              COALESCE(SUM(CASE WHEN d.severity IN ('CRITICAL', 'HIGH') THEN 1 ELSE 0 END), 0) as high_crit
+       FROM threat_detections d
+       LEFT JOIN telemetry_events t ON d.telemetry_event_id = t.id
+       WHERE d.detected_at >= ? AND d.detected_at < ?`)
         .get(startIso, endIso);
     const inc = db.prepare("SELECT COUNT(*) as c FROM security_incidents WHERE created_at >= ? AND created_at < ?").get(startIso, endIso).c;
     const execCount = db
-        .prepare("SELECT COUNT(*) as c FROM phase5_response_executions WHERE executed_at >= ? AND executed_at < ? AND status = 'SIMULATED_EXECUTED'")
-        .get(startIso, endIso).c;
-    const timing = computeMttdMttr(db, startIso);
+        .prepare("SELECT COUNT(*) as c FROM response_actions WHERE requested_at >= ? AND requested_at < ? AND status = 'executed'")
+        .get(startIso, endIso).c +
+        db
+            .prepare("SELECT COUNT(*) as c FROM phase5_response_executions WHERE requested_at >= ? AND requested_at < ? AND status = 'SIMULATED_EXECUTED'")
+            .get(startIso, endIso).c;
+    const timing = computeMttdMttr(db, startIso, endIso);
     return {
         start: startIso,
         end: endIso,
@@ -714,9 +787,9 @@ export function buildComparisonReport(db, opts) {
             .prepare("SELECT * FROM simulation_sessions ORDER BY id DESC LIMIT 20")
             .all();
         const rowA = opts.runA ? runs.find((r) => Number(r.id) === opts.runA) : runs[0];
-        const rowB = opts.runB ? runs.find((r) => Number(r.id) === opts.runB) : runs[1] ?? runs[0];
-        if (!rowA || !rowB) {
-            throw new AppHttpError(404, "Insufficient simulation sessions available for comparison.");
+        const rowB = opts.runB ? runs.find((r) => Number(r.id) === opts.runB) : runs[1];
+        if (!rowA || !rowB || Number(rowA.id) === Number(rowB.id)) {
+            throw new AppHttpError(404, "Select two distinct stored simulation sessions for comparison.");
         }
         const fmt = (r) => {
             const rep = parseJsonSafe(r.evaluation_report_json, {});
