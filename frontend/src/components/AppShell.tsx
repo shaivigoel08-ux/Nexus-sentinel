@@ -86,10 +86,10 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
 const ALL_NAV = NAV_GROUPS.flatMap((g) => g.items);
 
 const WS_LABEL = {
-  connected: { text: "WS LIVE", cls: "text-[#00D98B] border-[#00D98B]/35 bg-[#00D98B]/10" },
+  connected: { text: "WS LIVE", cls: "text-[#39E6FF] border-[#39E6FF]/35 bg-[#39E6FF]/10" },
   connecting: { text: "WS INIT", cls: "text-[#F59E0B] border-[#F59E0B]/35 bg-[#F59E0B]/10" },
   reconnecting: { text: "WS RETRY", cls: "text-[#F59E0B] border-[#F59E0B]/35 bg-[#F59E0B]/10" },
-  disconnected: { text: "WS DOWN", cls: "text-[#EF4444] border-[#EF4444]/35 bg-[#EF4444]/10" },
+  disconnected: { text: "WS DOWN", cls: "text-[#FF365F] border-[#FF365F]/35 bg-[#FF365F]/10" },
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -190,17 +190,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sidebarContent = (isCompact: boolean) => (
     <div className="flex h-full flex-col">
       {/* Enterprise Brand Header with subtle metallic insignia */}
-      <div className={`flex items-center border-b border-[#1C3528] py-3.5 ${isCompact ? "justify-center px-2" : "justify-between px-4"}`}>
+      <div className={`flex items-center border-b border-[#252A4A] py-3.5 ${isCompact ? "justify-center px-2" : "justify-between px-4"}`}>
         <Link href="/" className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#244434] bg-[#06110C]">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#303666] bg-[#070711]">
             <DoomMaskEmblem className="h-6 w-6" />
           </div>
           {!isCompact && (
             <div className="min-w-0">
-              <p className="truncate text-xs font-bold tracking-[0.16em] text-[#E6F0E9]">
+              <p className="truncate text-xs font-bold tracking-[0.16em] text-[#F3F2FF]">
                 NEXUS SENTINEL
               </p>
-              <p className="truncate font-mono text-[9px] tracking-[0.14em] text-[#00D98B]">
+              <p className="truncate font-mono text-[9px] tracking-[0.14em] text-[#39E6FF]">
                 LATVERIA TACTICAL OS
               </p>
             </div>
@@ -210,7 +210,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setCollapsed(true)}
-            className="hidden rounded-md p-1 text-[#91A49A] hover:bg-[#10251A] hover:text-[#E6F0E9] lg:inline-flex"
+            className="hidden rounded-md p-1 text-[#9295B5] hover:bg-[#1A1E38] hover:text-[#F3F2FF] lg:inline-flex"
             title="Collapse sidebar"
             aria-label="Collapse sidebar"
           >
@@ -223,7 +223,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={() => setCollapsed(false)}
-          className="mx-auto mt-2.5 hidden rounded-md border border-[#1C3528] p-1.5 text-[#91A49A] hover:border-[#00D98B]/50 hover:text-[#00D98B] lg:inline-flex"
+          className="mx-auto mt-2.5 hidden rounded-md border border-[#252A4A] p-1.5 text-[#9295B5] hover:border-[#39E6FF]/50 hover:text-[#39E6FF] lg:inline-flex"
           title="Expand sidebar"
           aria-label="Expand sidebar"
         >
@@ -236,7 +236,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {NAV_GROUPS.map((group) => (
           <div key={group.title}>
             {!isCompact && (
-              <p className="mb-1.5 px-2.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#667D71]">
+              <p className="mb-1.5 px-2.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#6D7196]">
                 {group.title}
               </p>
             )}
@@ -254,11 +254,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       isCompact ? "justify-center p-2" : "gap-2.5 px-2.5 py-1.5"
                     } ${
                       active
-                        ? "border border-[#00D98B]/35 bg-[#00D98B]/10 text-[#00D98B]"
-                        : "border border-transparent text-[#91A49A] hover:bg-[#10251A] hover:text-[#E6F0E9]"
+                        ? "border border-[#39E6FF]/35 bg-[#39E6FF]/10 text-[#39E6FF]"
+                        : "border border-transparent text-[#9295B5] hover:bg-[#1A1E38] hover:text-[#F3F2FF]"
                     }`}
                   >
-                    <Icon className={`h-4 w-4 shrink-0 ${active ? "text-[#00D98B]" : "text-[#91A49A] group-hover:text-[#E6F0E9]"}`} />
+                    <Icon className={`h-4 w-4 shrink-0 ${active ? "text-[#39E6FF]" : "text-[#9295B5] group-hover:text-[#F3F2FF]"}`} />
                     {!isCompact && <span className="truncate">{item.label}</span>}
                   </Link>
                 );
@@ -270,22 +270,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Footer Status */}
       {!isCompact && (
-        <div className="border-t border-[#1C3528] px-4 py-3 font-mono text-[10px]">
-          <div className="flex items-center justify-between text-[#91A49A]">
+        <div className="border-t border-[#252A4A] px-4 py-3 font-mono text-[10px]">
+          <div className="flex items-center justify-between text-[#9295B5]">
             <span>ENVIRONMENT</span>
-            <span className="text-[#00D98B]">SANDBOX</span>
+            <span className="text-[#39E6FF]">SANDBOX</span>
           </div>
-          <p className="mt-0.5 text-[9px] text-[#667D71]">Synthetic data · Local SQLite</p>
+          <p className="mt-0.5 text-[9px] text-[#6D7196]">Synthetic data · Local SQLite</p>
         </div>
       )}
     </div>
   );
 
   return (
-    <div className="min-h-screen">
+    <div className="relative z-10 min-h-screen">
       {/* Desktop Collapsible Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 hidden border-r border-[#1C3528] bg-[#091811] transition-[width] duration-200 lg:block ${
+        className={`fixed inset-y-0 left-0 z-40 hidden border-r border-[#252A4A] bg-[#101329] transition-[width] duration-200 lg:block ${
           collapsed ? "w-16" : "w-60"
         }`}
       >
@@ -300,12 +300,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             initial={{ x: -240 }}
             animate={{ x: 0 }}
             transition={{ duration: 0.16 }}
-            className="relative h-full w-60 border-r border-[#1C3528] bg-[#091811]"
+            className="relative h-full w-60 border-r border-[#252A4A] bg-[#101329]"
           >
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="absolute right-3 top-3.5 rounded p-1 text-[#91A49A] hover:text-[#E6F0E9]"
+              className="absolute right-3 top-3.5 rounded p-1 text-[#9295B5] hover:text-[#F3F2FF]"
               aria-label="Close navigation"
             >
               <X className="h-4 w-4" />
@@ -318,29 +318,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Area */}
       <div className={`transition-[padding] duration-200 ${collapsed ? "lg:pl-16" : "lg:pl-60"}`}>
         {/* Top Command Bar */}
-        <header className="sticky top-0 z-30 flex h-13 items-center justify-between gap-3 border-b border-[#1C3528] bg-[#091811]/95 px-4 py-2 backdrop-blur-md md:px-6">
+        <header className="sticky top-0 z-30 flex h-13 items-center justify-between gap-3 border-b border-[#252A4A] bg-[#101329]/95 px-4 py-2 backdrop-blur-md md:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded-md border border-[#1C3528] p-1.5 text-[#91A49A] hover:text-[#E6F0E9] lg:hidden"
+              className="rounded-md border border-[#252A4A] p-1.5 text-[#9295B5] hover:text-[#F3F2FF] lg:hidden"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
             </button>
 
-            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[#91A49A]">
-              <Link href="/" className="hidden hover:text-[#00D98B] sm:inline">
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[#9295B5]">
+              <Link href="/" className="hidden hover:text-[#39E6FF] sm:inline">
                 LATVERIA OS
               </Link>
               <span className="hidden sm:inline">/</span>
-              <span className="truncate font-semibold text-[#E6F0E9]">{activeNav?.label ?? "Console"}</span>
+              <span className="truncate font-semibold text-[#F3F2FF]">{activeNav?.label ?? "Console"}</span>
             </nav>
 
             {globalPosture && (
-              <Link href="/" className="hidden items-center gap-1.5 border-l border-[#1C3528] pl-3 md:inline-flex" title="Overall live security posture">
+              <Link href="/" className="hidden items-center gap-1.5 border-l border-[#252A4A] pl-3 md:inline-flex" title="Overall live security posture">
                 <Badge value={globalPosture.security_posture} label={`POSTURE ${globalPosture.security_posture}`} />
-                <span className="font-mono text-[10px] tabular text-[#91A49A]">
+                <span className="font-mono text-[10px] tabular text-[#9295B5]">
                   EXP {globalPosture.threat_exposure_score.toFixed(0)}
                 </span>
               </Link>
@@ -352,18 +352,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="hidden items-center gap-2 rounded-md border border-[#1C3528] bg-[#06110C] px-2.5 py-1 text-[11px] text-[#91A49A] transition-colors hover:border-[#00D98B]/50 hover:text-[#E6F0E9] md:inline-flex"
+              className="hidden items-center gap-2 rounded-md border border-[#252A4A] bg-[#070711] px-2.5 py-1 text-[11px] text-[#9295B5] transition-colors hover:border-[#39E6FF]/50 hover:text-[#F3F2FF] md:inline-flex"
               aria-label="Open command search"
             >
-              <Search className="h-3.5 w-3.5 text-[#00D98B]" />
+              <Search className="h-3.5 w-3.5 text-[#39E6FF]" />
               <span>Search modules...</span>
-              <kbd className="rounded border border-[#1C3528] bg-[#0C1B14] px-1 font-mono text-[9px] text-[#A8B7AE]">
+              <kbd className="rounded border border-[#252A4A] bg-[#14172B] px-1 font-mono text-[9px] text-[#B4B7D6]">
                 Ctrl+K
               </kbd>
             </button>
 
             {utcNow && (
-              <span className="hidden font-mono text-[10px] tabular text-[#91A49A] xl:inline" aria-label="UTC clock">
+              <span className="hidden font-mono text-[10px] tabular text-[#9295B5] xl:inline" aria-label="UTC clock">
                 {utcNow}
               </span>
             )}
@@ -377,7 +377,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }}
               className={`chip cursor-pointer transition ${
                 analystToken
-                  ? "border-[#00D98B]/40 bg-[#00D98B]/10 text-[#00D98B]"
+                  ? "border-[#39E6FF]/40 bg-[#39E6FF]/10 text-[#39E6FF]"
                   : "border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B]"
               }`}
               title="Configure in-memory X-Analyst-Token"
@@ -409,11 +409,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setNotifOpen(true)}
               aria-label="Open event notifications"
-              className="relative inline-flex h-7 items-center gap-1 rounded-md border border-[#1C3528] bg-[#10251A] px-2 font-mono text-[10px] text-[#E6F0E9] hover:border-[#00D98B]/50"
+              className="relative inline-flex h-7 items-center gap-1 rounded-md border border-[#252A4A] bg-[#1A1E38] px-2 font-mono text-[10px] text-[#F3F2FF] hover:border-[#39E6FF]/50"
             >
               <Bell className="h-3.5 w-3.5" />
               {unreadCount > 0 && (
-                <span className="inline-flex min-w-[16px] items-center justify-center rounded bg-[#EF4444] px-1 text-[9px] font-bold text-white tabular">
+                <span className="inline-flex min-w-[16px] items-center justify-center rounded bg-[#FF365F] px-1 text-[9px] font-bold text-white tabular">
                   {unreadCount}
                 </span>
               )}
@@ -424,7 +424,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={API_DOCS_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="hidden items-center gap-1 font-mono text-[10px] text-[#91A49A] hover:text-[#00D98B] md:inline-flex"
+                className="hidden items-center gap-1 font-mono text-[10px] text-[#9295B5] hover:text-[#39E6FF] md:inline-flex"
               >
                 API <ExternalLink className="h-2.5 w-2.5" />
               </a>
@@ -434,7 +434,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <main className="mx-auto max-w-[1680px] px-4 py-5 md:px-6">{children}</main>
 
-        <footer className="border-t border-[#1C3528]/70 px-6 py-3 text-center font-mono text-[10px] text-[#667D71]">
+        <footer className="border-t border-[#252A4A]/70 px-6 py-3 text-center font-mono text-[10px] text-[#6D7196]">
           NEXUS SENTINEL · LATVERIA TACTICAL OS · Synthetic cyber defense sandbox environment
         </footer>
       </div>
@@ -448,7 +448,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <div className="space-y-3">
           <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#00D98B]" />
+            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#39E6FF]" />
             <input
               autoFocus
               value={searchQuery}
@@ -469,18 +469,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     setSearchOpen(false);
                     setSearchQuery("");
                   }}
-                  className="flex w-full items-center justify-between rounded-md border border-transparent px-3 py-2 text-left text-xs text-[#E6F0E9] hover:border-[#00D98B]/35 hover:bg-[#10251A]"
+                  className="flex w-full items-center justify-between rounded-md border border-transparent px-3 py-2 text-left text-xs text-[#F3F2FF] hover:border-[#39E6FF]/35 hover:bg-[#1A1E38]"
                 >
                   <span className="flex items-center gap-2.5">
-                    <Icon className="h-4 w-4 text-[#00D98B]" />
+                    <Icon className="h-4 w-4 text-[#39E6FF]" />
                     {item.label}
                   </span>
-                  <span className="font-mono text-[9px] text-[#91A49A]">{item.group}</span>
+                  <span className="font-mono text-[9px] text-[#9295B5]">{item.group}</span>
                 </button>
               );
             })}
             {searchResults.length === 0 && (
-              <p className="py-6 text-center text-xs text-[#91A49A]">No matching modules found.</p>
+              <p className="py-6 text-center text-xs text-[#9295B5]">No matching modules found.</p>
             )}
           </div>
         </div>
@@ -494,7 +494,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         onClose={() => setNotifOpen(false)}
       >
         <div className="space-y-3 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1C3528] pb-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#252A4A] pb-2.5">
             <div className="flex gap-1">
               {(["all", "unread", "high"] as const).map((f) => (
                 <button
@@ -503,8 +503,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onClick={() => setNotifFilter(f)}
                   className={`rounded-md border px-2 py-1 font-mono text-[10px] uppercase ${
                     notifFilter === f
-                      ? "border-[#00D98B]/50 bg-[#00D98B]/15 text-[#00D98B]"
-                      : "border-[#1C3528] bg-[#10251A] text-[#91A49A] hover:text-[#E6F0E9]"
+                      ? "border-[#39E6FF]/50 bg-[#39E6FF]/15 text-[#39E6FF]"
+                      : "border-[#252A4A] bg-[#1A1E38] text-[#9295B5] hover:text-[#F3F2FF]"
                   }`}
                 >
                   {f}
@@ -515,14 +515,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button type="button" onClick={markAllNotificationsRead} className="btn-ghost px-2 py-1 text-[10px]">
                 <CheckCheck className="h-3 w-3" /> Read all
               </button>
-              <button type="button" onClick={clearNotifications} className="btn-ghost px-2 py-1 text-[10px] text-[#EF4444]">
+              <button type="button" onClick={clearNotifications} className="btn-ghost px-2 py-1 text-[10px] text-[#FF365F]">
                 <Trash2 className="h-3 w-3" /> Clear
               </button>
             </div>
           </div>
 
           {filteredNotifs.length === 0 ? (
-            <p className="py-10 text-center font-mono text-[11px] text-[#91A49A]">No persisted notifications in this filter.</p>
+            <p className="py-10 text-center font-mono text-[11px] text-[#9295B5]">No persisted notifications in this filter.</p>
           ) : (
             <div className="space-y-2">
               {filteredNotifs.map((n) => (
@@ -530,18 +530,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   key={n.id}
                   onClick={() => markNotificationRead(n.id)}
                   className={`cursor-pointer rounded-md border p-2.5 transition ${
-                    n.read ? "border-[#1C3528]/60 bg-[#06110C] opacity-75" : "border-[#00D98B]/35 bg-[#10251A]"
+                    n.read ? "border-[#252A4A]/60 bg-[#070711] opacity-75" : "border-[#39E6FF]/35 bg-[#1A1E38]"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-1.5">
-                      {!n.read && <span className="h-1.5 w-1.5 rounded-full bg-[#00D98B]" />}
-                      <span className="font-semibold text-[#E6F0E9]">{n.title}</span>
+                      {!n.read && <span className="h-1.5 w-1.5 rounded-full bg-[#39E6FF]" />}
+                      <span className="font-semibold text-[#F3F2FF]">{n.title}</span>
                     </div>
                     <Badge value={n.severity} />
                   </div>
-                  <p className="mt-1 text-[11px] text-[#91A49A]">{n.detail}</p>
-                  <div className="mt-1.5 flex items-center justify-between font-mono text-[9px] text-[#91A49A]">
+                  <p className="mt-1 text-[11px] text-[#9295B5]">{n.detail}</p>
+                  <div className="mt-1.5 flex items-center justify-between font-mono text-[9px] text-[#9295B5]">
                     <span>{formatTime(n.timestamp)}</span>
                     {n.href && (
                       <Link
@@ -550,7 +550,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           markNotificationRead(n.id);
                           setNotifOpen(false);
                         }}
-                        className="text-[#00D98B] hover:underline"
+                        className="text-[#39E6FF] hover:underline"
                       >
                         Inspect →
                       </Link>

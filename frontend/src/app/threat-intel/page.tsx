@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { PageCinematicStrip } from "@/cinematic/PageCinematicStrip";
 import {
   Database,
   FileSearch,
@@ -681,6 +682,17 @@ export default function ThreatIntelPage() {
           </div>
         </form>
       </Modal>
+      <div className="mt-4">
+        <PageCinematicStrip
+          title="Threat Intel Powers & FX"
+          actions={[
+            { kind: "xray", label: "X-Ray Vision" },
+            { kind: "blast", label: "Energy Blast" },
+            { kind: "experience", id: "scanner", label: "Holographic Threat Scanner" },
+            { kind: "experience", id: "multiverse", label: "Multiverse Threat Globe" },
+          ]}
+        />
+      </div>
     </div>
   );
 }

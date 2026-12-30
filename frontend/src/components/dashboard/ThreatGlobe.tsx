@@ -56,15 +56,15 @@ function FallbackGlobeSvg({ count }: { count: number }) {
           </radialGradient>
         </defs>
         <ellipse cx="130" cy="186" rx="108" ry="18" fill="none" stroke="#1d6ff2" strokeOpacity="0.45" strokeWidth="1.2" />
-        <ellipse cx="130" cy="186" rx="76" ry="11" fill="none" stroke="#38bdf8" strokeOpacity="0.5" strokeWidth="1" />
-        <circle cx="130" cy="100" r="76" fill="url(#globeCore)" stroke="#38bdf8" strokeOpacity="0.55" strokeWidth="1.2" />
-        <ellipse cx="130" cy="100" rx="76" ry="26" fill="none" stroke="#38bdf8" strokeOpacity="0.22" />
-        <ellipse cx="130" cy="100" rx="34" ry="76" fill="none" stroke="#38bdf8" strokeOpacity="0.22" />
-        <circle cx="106" cy="84" r="4" fill="#f43f5e" />
-        <circle cx="154" cy="78" r="3.5" fill="#fb7185" />
+        <ellipse cx="130" cy="186" rx="76" ry="11" fill="none" stroke="#39E6FF" strokeOpacity="0.5" strokeWidth="1" />
+        <circle cx="130" cy="100" r="76" fill="url(#globeCore)" stroke="#39E6FF" strokeOpacity="0.55" strokeWidth="1.2" />
+        <ellipse cx="130" cy="100" rx="76" ry="26" fill="none" stroke="#39E6FF" strokeOpacity="0.22" />
+        <ellipse cx="130" cy="100" rx="34" ry="76" fill="none" stroke="#39E6FF" strokeOpacity="0.22" />
+        <circle cx="106" cy="84" r="4" fill="#FF365F" />
+        <circle cx="154" cy="78" r="3.5" fill="#FF6E8E" />
         <circle cx="138" cy="118" r="3" fill="#f59e0b" />
-        <path d="M106 84 Q130 48 154 78" fill="none" stroke="#f43f5e" strokeOpacity="0.7" strokeWidth="1.2" />
-        <path d="M138 118 Q122 86 106 84" fill="none" stroke="#38bdf8" strokeOpacity="0.6" strokeWidth="1" />
+        <path d="M106 84 Q130 48 154 78" fill="none" stroke="#FF365F" strokeOpacity="0.7" strokeWidth="1.2" />
+        <path d="M138 118 Q122 86 106 84" fill="none" stroke="#39E6FF" strokeOpacity="0.6" strokeWidth="1" />
       </svg>
       <span className="pointer-events-none absolute bottom-2 font-mono text-[10px] text-cyan-glow/80">
         {count} active threat marker{count === 1 ? "" : "s"}
@@ -194,7 +194,7 @@ export function ThreatGlobe({ markers }: { markers: GlobeThreatMarker[] }) {
       ringGroup.position.y = -1.24;
       const ring1 = new THREE.Mesh(
         new THREE.RingGeometry(1.05, 1.09, 64),
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
+        new THREE.MeshBasicMaterial({ color: 0x7545ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
       );
       const ring2 = new THREE.Mesh(
         new THREE.RingGeometry(1.42, 1.45, 64),
@@ -236,7 +236,7 @@ export function ThreatGlobe({ markers }: { markers: GlobeThreatMarker[] }) {
         const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
         const arcGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(32));
         const arcMat = new THREE.LineBasicMaterial({
-          color: i % 2 === 0 ? 0xf43f5e : 0x38bdf8,
+          color: i % 2 === 0 ? 0xf43f5e : 0x7545ff,
           transparent: true,
           opacity: 0.65,
         });

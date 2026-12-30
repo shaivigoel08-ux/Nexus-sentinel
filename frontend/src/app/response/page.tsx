@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { PageCinematicStrip } from "@/cinematic/PageCinematicStrip";
 import {
   Activity,
   CheckCircle2,
@@ -982,6 +983,16 @@ export default function DefensiveResponsePage() {
         }}
         onError={(detail) => pushToast({ tone: "error", title: "Playbook Save Failed", detail })}
       />
+      <div className="mt-4">
+        <PageCinematicStrip
+          title="Response & SOAR FX"
+          actions={[
+            { kind: "shield", label: "Defense Shield" },
+            { kind: "experience", id: "biometric", label: "Biometric Command Auth" },
+            { kind: "experience", id: "guardian", label: "3D Guardian" },
+          ]}
+        />
+      </div>
     </div>
   );
 }

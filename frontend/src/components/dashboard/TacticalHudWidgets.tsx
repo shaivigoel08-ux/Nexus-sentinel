@@ -59,10 +59,10 @@ function RegionalInsetMap({ region }: { region: "usa" | "africa" }) {
       )}
       {target && (
         <g>
-          <circle cx={target.x} cy={target.y} r="6.5" fill="none" stroke="#00e676" strokeWidth="1" />
-          <circle cx={target.x} cy={target.y} r="1.8" fill="#00e676" />
-          <line x1={target.x - 10} y1={target.y} x2={target.x + 10} y2={target.y} stroke="#00e676" strokeWidth="0.7" />
-          <line x1={target.x} y1={target.y - 10} x2={target.x} y2={target.y + 10} stroke="#00e676" strokeWidth="0.7" />
+          <circle cx={target.x} cy={target.y} r="6.5" fill="none" stroke="#39E6FF" strokeWidth="1" />
+          <circle cx={target.x} cy={target.y} r="1.8" fill="#39E6FF" />
+          <line x1={target.x - 10} y1={target.y} x2={target.x + 10} y2={target.y} stroke="#39E6FF" strokeWidth="0.7" />
+          <line x1={target.x} y1={target.y - 10} x2={target.x} y2={target.y + 10} stroke="#39E6FF" strokeWidth="0.7" />
         </g>
       )}
     </svg>
@@ -93,8 +93,8 @@ function BlockMeter({ ratio, hot }: { ratio: number; hot?: boolean }) {
             className={`h-2 w-2 border ${
               active
                 ? hot
-                  ? "border-[#c92a2a] bg-[#c92a2a]/85"
-                  : "border-[#00e676] bg-[#10b981]/80"
+                  ? "border-[#FF365F] bg-[#FF365F]/85"
+                  : "border-[#39E6FF] bg-[#318BFF]/80"
                 : "border-[#24382c] bg-transparent"
             }`}
           />
@@ -128,7 +128,7 @@ export function RiskMatrixRows({ distribution }: { distribution: Record<string, 
             <span
               className={`inline-flex h-6 w-8 shrink-0 items-center justify-center border font-mono text-[10px] font-bold tabular ${
                 row.hot && row.count > 0
-                  ? "border-[#cf4a3a]/70 text-[#e06152]"
+                  ? "border-[#FF365F]/70 text-[#e06152]"
                   : "border-[#383838] text-[#e5e5e5]"
               }`}
             >
@@ -163,8 +163,8 @@ export function OrbitalBriefingDiagram({
         <circle cx="52" cy="64" r="30" fill="none" stroke="#999999" strokeWidth="0.9" />
         <circle cx="72" cy="52" r="18" fill="none" stroke="#525252" strokeWidth="0.8" />
         <circle cx="40" cy="86" r="13" fill="none" stroke="#454545" strokeWidth="0.8" />
-        <circle cx="76" cy="82" r="4" fill="none" stroke="#cf4a3a" strokeWidth="1" />
-        <circle cx="76" cy="82" r="1.4" fill="#cf4a3a" />
+        <circle cx="76" cy="82" r="4" fill="none" stroke="#FF365F" strokeWidth="1" />
+        <circle cx="76" cy="82" r="1.4" fill="#FF365F" />
       </svg>
       <div className="min-w-0 flex-1 space-y-1 font-mono text-[9px] text-[#9a9a9a] tabular">
         <p className="text-[#e5e5e5]">
@@ -172,7 +172,7 @@ export function OrbitalBriefingDiagram({
         </p>
         <p>
           EXP{" "}
-          <span className="text-[#cf4a3a]">
+          <span className="text-[#FF365F]">
             {exposureScore !== null ? `${exposureScore.toFixed(1)}/100` : "—"}
           </span>
         </p>
@@ -203,7 +203,7 @@ export function TacticalBarTimeline({
             <span className="inline-block h-1.5 w-1.5 bg-[#5a5a5a]" /> Events
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="inline-block h-1.5 w-1.5 bg-[#cf4a3a]" /> Detections
+            <span className="inline-block h-1.5 w-1.5 bg-[#FF365F]" /> Detections
           </span>
         </span>
       </div>
@@ -219,7 +219,7 @@ export function TacticalBarTimeline({
             />
             <Tooltip {...TOOLTIP_STYLE} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
             <Bar dataKey="events" name="Events" fill="#2a4a38" radius={[0, 0, 0, 0]} />
-            <Bar dataKey="detections" name="Detections" fill="#00e676" radius={[0, 0, 0, 0]} />
+            <Bar dataKey="detections" name="Detections" fill="#39E6FF" radius={[0, 0, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -245,17 +245,17 @@ export function TargetOperationCallout({
   return (
     <Link
       href={href}
-      className={`group block max-w-[235px] border border-[#2f4538] bg-[#07120c]/92 p-2.5 transition-colors hover:border-[#00e676]/70 ${
+      className={`group block max-w-[235px] border border-[#2f4538] bg-[#07120c]/90 p-2.5 transition-colors hover:border-[#39E6FF]/70 ${
         align === "right" ? "ml-auto text-right" : ""
       }`}
     >
-      <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#b8c4bc]">{kicker}</p>
+      <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#B4B7D6]">{kicker}</p>
       {region && (
         <div className={`mt-1.5 flex ${align === "right" ? "justify-end" : "justify-start"}`}>
           <RegionalInsetMap region={region} />
         </div>
       )}
-      <p className="mt-0.5 truncate font-mono text-xs font-bold uppercase tracking-[0.06em] text-[#00e676]">
+      <p className="mt-0.5 truncate font-mono text-xs font-bold uppercase tracking-[0.06em] text-[#39E6FF]">
         {title}
       </p>
       <p className="mt-1 line-clamp-3 font-mono text-[10px] leading-relaxed text-[#b3b3b3]">

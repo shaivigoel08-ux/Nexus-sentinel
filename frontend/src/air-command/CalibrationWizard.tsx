@@ -144,11 +144,11 @@ export function CalibrationWizard({
 
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-2xl border border-[#00e5ff]/50 bg-[#05090b] font-mono text-[#e2e8f0] shadow-[0_0_48px_rgba(0,229,255,0.18)]">
+      <div className="w-full max-w-2xl border border-[#39E6FF]/50 bg-[#05090b] font-mono text-[#e2e8f0] shadow-[0_0_48px_rgba(0,229,255,0.18)]">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#183038] px-4 py-3">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 text-[#00e5ff]" />
+            <SlidersHorizontal className="h-4 w-4 text-[#39E6FF]" />
             <div>
               <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-white">
                 Intelligent Calibration Wizard
@@ -161,7 +161,7 @@ export function CalibrationWizard({
           <button
             type="button"
             onClick={onClose}
-            className="border border-[#24414a] p-1 text-[#94a3b8] hover:border-[#00e5ff] hover:text-white"
+            className="border border-[#24414a] p-1 text-[#94a3b8] hover:border-[#39E6FF] hover:text-white"
             aria-label="Close calibration wizard"
           >
             <X className="h-3.5 w-3.5" />
@@ -176,7 +176,7 @@ export function CalibrationWizard({
               type="button"
               onClick={() => setPhase(i)}
               className={`h-1.5 transition-colors ${
-                i === phase ? "bg-[#00ff88]" : i < phase ? "bg-[#00e5ff]/70" : "bg-[#19282e]"
+                i === phase ? "bg-[#39E6FF]" : i < phase ? "bg-[#39E6FF]/70" : "bg-[#19282e]"
               }`}
               title={`${i + 1}. ${label}`}
             />
@@ -191,21 +191,21 @@ export function CalibrationWizard({
                 Automated local camera diagnostics — inspect illumination, frame rate, and visibility before calibrating.
               </p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-[10px]">
-                <div className="border border-[#1c323a] bg-[#081014] p-2.5">
+                <div className="border border-[#252B52] bg-[#0C0E20] p-2.5">
                   <span className="text-[#64748b]">QUALITY</span>
-                  <p className={`mt-1 font-bold ${diagnostics.qualityRating === "OPTIMAL" ? "text-[#00ff88]" : diagnostics.qualityRating === "FAIR" ? "text-[#facc15]" : "text-[#fb7185]"}`}>
+                  <p className={`mt-1 font-bold ${diagnostics.qualityRating === "OPTIMAL" ? "text-[#39E6FF]" : diagnostics.qualityRating === "FAIR" ? "text-[#facc15]" : "text-[#FF6E8E]"}`}>
                     {diagnostics.qualityRating}
                   </p>
                 </div>
-                <div className="border border-[#1c323a] bg-[#081014] p-2.5">
+                <div className="border border-[#252B52] bg-[#0C0E20] p-2.5">
                   <span className="text-[#64748b]">FPS</span>
-                  <p className="mt-1 font-bold text-[#00e5ff]">{diagnostics.fps}</p>
+                  <p className="mt-1 font-bold text-[#39E6FF]">{diagnostics.fps}</p>
                 </div>
-                <div className="border border-[#1c323a] bg-[#081014] p-2.5">
+                <div className="border border-[#252B52] bg-[#0C0E20] p-2.5">
                   <span className="text-[#64748b]">BRIGHTNESS</span>
                   <p className="mt-1 font-bold text-white">{diagnostics.brightness}/255</p>
                 </div>
-                <div className="border border-[#1c323a] bg-[#081014] p-2.5">
+                <div className="border border-[#252B52] bg-[#0C0E20] p-2.5">
                   <span className="text-[#64748b]">RESOLUTION</span>
                   <p className="mt-1 font-bold text-white">{diagnostics.resolution || "—"}</p>
                 </div>
@@ -220,9 +220,9 @@ export function CalibrationWizard({
 
           {phase === 1 && (
             <div className="flex flex-col items-center justify-center py-6 text-center">
-              <div className={`flex h-36 w-52 items-center justify-center border-2 border-dashed ${handCount > 0 ? "border-[#00ff88] bg-[#00ff88]/10" : "border-[#00e5ff]/60 bg-[#081216]"}`}>
+              <div className={`flex h-36 w-52 items-center justify-center border-2 border-dashed ${handCount > 0 ? "border-[#39E6FF] bg-[#39E6FF]/10" : "border-[#39E6FF]/60 bg-[#081216]"}`}>
                 <div>
-                  <p className={`text-xs font-bold uppercase ${handCount > 0 ? "text-[#00ff88]" : "text-[#00e5ff]"}`}>
+                  <p className={`text-xs font-bold uppercase ${handCount > 0 ? "text-[#39E6FF]" : "text-[#39E6FF]"}`}>
                     {handCount > 0 ? `${handCount} Hand(s) Locked` : "Place Hand Inside Frame"}
                   </p>
                   <p className="mt-1 text-[10px] text-[#94a3b8]">
@@ -248,11 +248,11 @@ export function CalibrationWizard({
                     <div
                       key={p.key}
                       className={`flex items-center justify-between border p-3 text-[11px] ${
-                        ok ? "border-[#00ff88]/60 bg-[#00ff88]/10 text-white" : "border-[#1d323a] bg-[#081014] text-[#94a3b8]"
+                        ok ? "border-[#39E6FF]/60 bg-[#39E6FF]/10 text-white" : "border-[#1d323a] bg-[#0C0E20] text-[#94a3b8]"
                       }`}
                     >
                       <span>{p.label}</span>
-                      {ok && <CheckCircle2 className="h-4 w-4 text-[#00ff88]" />}
+                      {ok && <CheckCircle2 className="h-4 w-4 text-[#39E6FF]" />}
                     </div>
                   );
                 })}
@@ -265,7 +265,7 @@ export function CalibrationWizard({
               <p className="text-[11px] text-[#cbd5e1]">
                 Point toward each corner and center target, then click Record ({boundPoints.length}/5 captured).
               </p>
-              <div className="relative h-44 w-full border border-[#1d3842] bg-[#04090c]">
+              <div className="relative h-44 w-full border border-[#28305C] bg-[#04090c]">
                 {BOUNDS_STEPS.map((pt, idx) => (
                   <button
                     key={pt.id}
@@ -279,8 +279,8 @@ export function CalibrationWizard({
                     style={{ left: `${pt.x}%`, top: `${pt.y}%` }}
                     className={`absolute -translate-x-1/2 -translate-y-1/2 border px-2 py-1 text-[9px] uppercase ${
                       idx < boundPoints.length
-                        ? "border-[#00ff88] bg-[#00ff88]/20 text-[#00ff88]"
-                        : "border-[#00e5ff] bg-[#07151b] text-[#00e5ff]"
+                        ? "border-[#39E6FF] bg-[#39E6FF]/20 text-[#39E6FF]"
+                        : "border-[#39E6FF] bg-[#07151b] text-[#39E6FF]"
                     }`}
                   >
                     {pt.label}
@@ -303,8 +303,8 @@ export function CalibrationWizard({
                     onClick={() => setTargetsHit((n) => Math.max(n, i + 1))}
                     className={`h-14 w-14 border-2 text-[10px] font-bold ${
                       i < targetsHit
-                        ? "border-[#00ff88] bg-[#00ff88]/20 text-[#00ff88]"
-                        : "border-[#00e5ff] bg-[#08151a] text-[#00e5ff] hover:bg-[#00e5ff]/15"
+                        ? "border-[#39E6FF] bg-[#39E6FF]/20 text-[#39E6FF]"
+                        : "border-[#39E6FF] bg-[#08151a] text-[#39E6FF] hover:bg-[#39E6FF]/15"
                     }`}
                   >
                     T{i + 1}
@@ -312,8 +312,8 @@ export function CalibrationWizard({
                 ))}
               </div>
               <p className="text-center text-[10px] text-[#94a3b8]">
-                Measured cursor jitter: <strong className="text-[#00e5ff]">{diagnostics.jitterPx}px</strong> · Recommended preset:{" "}
-                <strong className="text-[#00ff88]">{PRESET_CONFIGS[result.recommendedPreset].label}</strong>
+                Measured cursor jitter: <strong className="text-[#39E6FF]">{diagnostics.jitterPx}px</strong> · Recommended preset:{" "}
+                <strong className="text-[#39E6FF]">{PRESET_CONFIGS[result.recommendedPreset].label}</strong>
               </p>
             </div>
           )}
@@ -330,7 +330,7 @@ export function CalibrationWizard({
                     <div
                       key={g}
                       className={`border px-2 py-2 text-center ${
-                        ok ? "border-[#00ff88]/60 bg-[#00ff88]/10 text-[#00ff88]" : "border-[#1c3037] bg-[#081014] text-[#94a3b8]"
+                        ok ? "border-[#39E6FF]/60 bg-[#39E6FF]/10 text-[#39E6FF]" : "border-[#1c3037] bg-[#0C0E20] text-[#94a3b8]"
                       }`}
                     >
                       {g.replace(/_/g, " ")}
@@ -344,33 +344,33 @@ export function CalibrationWizard({
           {phase === 6 && (
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-[10px]">
-                <div className="border border-[#00ff88]/45 bg-[#00ff88]/10 p-2.5">
+                <div className="border border-[#39E6FF]/45 bg-[#39E6FF]/10 p-2.5">
                   <span className="text-[#94a3b8]">DIAGNOSTIC SCORE</span>
-                  <p className="mt-1 text-lg font-bold text-[#00ff88]">{result.overallDiagnosticScore}/100</p>
+                  <p className="mt-1 text-lg font-bold text-[#39E6FF]">{result.overallDiagnosticScore}/100</p>
                 </div>
-                <div className="border border-[#1c323a] bg-[#081014] p-2.5">
+                <div className="border border-[#252B52] bg-[#0C0E20] p-2.5">
                   <span className="text-[#64748b]">TRACKING</span>
                   <p className="mt-1 text-lg font-bold text-white">{result.trackingQuality}%</p>
                 </div>
-                <div className="border border-[#1c323a] bg-[#081014] p-2.5">
+                <div className="border border-[#252B52] bg-[#0C0E20] p-2.5">
                   <span className="text-[#64748b]">CURSOR TEST</span>
-                  <p className="mt-1 text-lg font-bold text-[#00e5ff]">{result.cursorAccuracy}%</p>
+                  <p className="mt-1 text-lg font-bold text-[#39E6FF]">{result.cursorAccuracy}%</p>
                 </div>
-                <div className="border border-[#1c323a] bg-[#081014] p-2.5">
+                <div className="border border-[#252B52] bg-[#0C0E20] p-2.5">
                   <span className="text-[#64748b]">PRESET</span>
                   <p className="mt-1 text-sm font-bold text-white uppercase">
                     {PRESET_CONFIGS[result.recommendedPreset].label}
                   </p>
                 </div>
               </div>
-              <p className="border border-[#274048] bg-[#081014] p-2 text-[9px] text-[#94a3b8]">
+              <p className="border border-[#274048] bg-[#0C0E20] p-2 text-[9px] text-[#94a3b8]">
                 Note: Measured diagnostic summary only — not a scientifically validated recognition accuracy percentage.
               </p>
               <div className="flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
                   onClick={resetWizard}
-                  className="inline-flex items-center gap-1 border border-[#2a454f] px-3 py-1.5 text-[10px] text-[#cbd5e1] hover:border-[#00e5ff]"
+                  className="inline-flex items-center gap-1 border border-[#2a454f] px-3 py-1.5 text-[10px] text-[#cbd5e1] hover:border-[#39E6FF]"
                 >
                   <RotateCcw className="h-3 w-3" /> Retest
                 </button>
@@ -380,7 +380,7 @@ export function CalibrationWizard({
                     onApplyCalibration(result, true);
                     onClose();
                   }}
-                  className="border border-[#00ff88]/70 bg-[#00ff88]/15 px-3 py-1.5 text-[10px] font-bold uppercase text-[#00ff88] hover:bg-[#00ff88]/25"
+                  className="border border-[#39E6FF]/70 bg-[#39E6FF]/15 px-3 py-1.5 text-[10px] font-bold uppercase text-[#39E6FF] hover:bg-[#39E6FF]/25"
                 >
                   Save &amp; Apply to Profile
                 </button>
@@ -403,7 +403,7 @@ export function CalibrationWizard({
             type="button"
             disabled={phase === PHASES.length - 1}
             onClick={() => setPhase((p) => Math.min(PHASES.length - 1, p + 1))}
-            className="inline-flex items-center gap-1 border border-[#00e5ff]/60 bg-[#00e5ff]/10 px-2.5 py-1 text-[10px] text-[#00e5ff] disabled:opacity-40"
+            className="inline-flex items-center gap-1 border border-[#39E6FF]/60 bg-[#39E6FF]/10 px-2.5 py-1 text-[10px] text-[#39E6FF] disabled:opacity-40"
           >
             Next <ChevronRight className="h-3 w-3" />
           </button>

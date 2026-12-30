@@ -355,22 +355,22 @@ export function HolographicCalibrationExperience({
 
   return (
     <div
-      className="fixed inset-0 z-[130] flex flex-col justify-between overflow-y-auto bg-[#030705]/98 font-mono text-[#dbe4de] backdrop-blur-md"
+      className="fixed inset-0 z-[130] flex flex-col justify-between overflow-y-auto bg-[#030705]/95 font-mono text-[#E5E6FA] backdrop-blur-md"
       style={{
         backgroundImage:
-          "radial-gradient(circle at 50% 42%, rgba(16, 185, 129, 0.16), rgba(3, 7, 5, 0.98) 58%), linear-gradient(to right, rgba(16,185,129,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(16,185,129,0.04) 1px, transparent 1px)",
+          "radial-gradient(circle at 50% 42%, rgba(49, 139, 255, 0.16), rgba(3, 7, 5, 0.98) 58%), linear-gradient(to right, rgba(49, 139, 255,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(49, 139, 255,0.04) 1px, transparent 1px)",
         backgroundSize: "100% 100%, 44px 44px, 44px 44px",
       }}
       role="dialog"
       aria-label="DOCTOR DOOM — DOOMSDAY PROTOCOL"
     >
       {/* Top Gothic Silver Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2e4538] bg-[#06100a]/90 px-5 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#353C6E] bg-[#06100a]/90 px-5 py-3">
         <div className="flex items-center gap-3">
           <DoomMaskEmblem className="h-9 w-9 shrink-0" />
           <div>
-            <p className="text-[10px] tracking-[0.26em] text-[#00e676]">DOCTOR DOOM — NEXUS SENTINEL</p>
-            <h1 className="text-sm font-bold tracking-[0.2em] text-[#e4ece7]">
+            <p className="text-[10px] tracking-[0.26em] text-[#39E6FF]">DOCTOR DOOM — NEXUS SENTINEL</p>
+            <h1 className="text-sm font-bold tracking-[0.2em] text-[#F3F2FF]">
               DOOMSDAY PROTOCOL // {isComplete ? "ONLINE" : "INITIALIZING..."}
             </h1>
           </div>
@@ -384,8 +384,8 @@ export function HolographicCalibrationExperience({
               onClick={() => resetForMode(m)}
               className={`border px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.12em] ${
                 mode === m
-                  ? "border-[#00e676] bg-[#00e676]/20 text-white"
-                  : "border-[#2b3d33] bg-[#09160e] text-[#8ea196] hover:text-white"
+                  ? "border-[#39E6FF] bg-[#39E6FF]/20 text-white"
+                  : "border-[#313766] bg-[#09160e] text-[#9295B5] hover:text-white"
               }`}
             >
               {m === "recalibration" ? "Recalibrate" : m}
@@ -398,8 +398,8 @@ export function HolographicCalibrationExperience({
             disabled={!speechAvailable}
             className={`inline-flex items-center gap-1 border px-2 py-1 text-[9px] uppercase ${
               voiceEnabled && speechAvailable
-                ? "border-[#00e676]/70 bg-[#00e676]/15 text-[#00e676]"
-                : "border-[#2b3d33] bg-[#09160e] text-[#8ea196]"
+                ? "border-[#39E6FF]/70 bg-[#39E6FF]/15 text-[#39E6FF]"
+                : "border-[#313766] bg-[#09160e] text-[#9295B5]"
             } disabled:opacity-45`}
           >
             {voiceEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
@@ -414,7 +414,7 @@ export function HolographicCalibrationExperience({
               step={0.05}
               value={voiceVolume}
               onChange={(e) => setVoiceVolume(Number(e.target.value))}
-              className="w-16 accent-[#00e676]"
+              className="w-16 accent-[#39E6FF]"
               aria-label="Voice volume"
             />
           )}
@@ -422,7 +422,7 @@ export function HolographicCalibrationExperience({
           <button
             type="button"
             onClick={() => assistantRef.current.replay()}
-            className="border border-[#2b3d33] p-1 text-[#8ea196] hover:border-[#00e676] hover:text-white"
+            className="border border-[#313766] p-1 text-[#9295B5] hover:border-[#39E6FF] hover:text-white"
             title="Replay voice instruction"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -431,7 +431,7 @@ export function HolographicCalibrationExperience({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1 border border-[#c92a2a]/60 bg-[#c92a2a]/15 px-2.5 py-1 text-[9px] font-bold uppercase text-[#e87c7c] hover:bg-[#c92a2a]/25"
+            className="inline-flex items-center gap-1 border border-[#FF365F]/60 bg-[#FF365F]/15 px-2.5 py-1 text-[9px] font-bold uppercase text-[#e87c7c] hover:bg-[#FF365F]/25"
           >
             <X className="h-3.5 w-3.5" /> Exit
           </button>
@@ -444,24 +444,24 @@ export function HolographicCalibrationExperience({
         <aside className="hud-frame space-y-2.5 p-3.5 text-[10px]">
           <span className="hud-bracket-tl" />
           <span className="hud-bracket-br" />
-          <p className="border-b border-[#26382d] pb-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[#00e676]">
+          <p className="border-b border-[#2D335E] pb-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[#39E6FF]">
             Armour Diagnostics
           </p>
           <div className="space-y-1.5 tabular">
-            <div className="flex justify-between"><span className="text-[#7c8f83]">CAMERA</span><span className={cameraStatus === "active" ? "text-[#00e676]" : "text-[#b8c4bc]"}>{cameraStatus.toUpperCase()}</span></div>
-            <div className="flex justify-between"><span className="text-[#7c8f83]">HANDS</span><span className="text-white">{handCount}</span></div>
-            <div className="flex justify-between"><span className="text-[#7c8f83]">LANDMARKS</span><span className="text-[#00e676]">{geomReadout.landmarks}/21</span></div>
-            <div className="flex justify-between"><span className="text-[#7c8f83]">HAND ID</span><span className="text-[#d8e0db]">{geomReadout.hand}</span></div>
-            <div className="flex justify-between"><span className="text-[#7c8f83]">PALM ANGLE</span><span className="text-[#d8e0db]">{geomReadout.angle}°</span></div>
-            <div className="flex justify-between"><span className="text-[#7c8f83]">PALM SCALE</span><span className="text-[#d8e0db]">{geomReadout.scale}</span></div>
-            <div className="flex justify-between"><span className="text-[#7c8f83]">CONFIDENCE</span><span className="text-[#00e676]">{Math.round(confidence * 100)}%</span></div>
-            <div className="flex justify-between"><span className="text-[#7c8f83]">FPS</span><span className="text-[#d8e0db]">{diagnostics.fps}</span></div>
-            <div className="flex justify-between"><span className="text-[#7c8f83]">BRIGHTNESS</span><span className="text-[#d8e0db]">{diagnostics.brightness}/255</span></div>
-            <div className="flex justify-between"><span className="text-[#7c8f83]">JITTER</span><span className="text-[#d8e0db]">{diagnostics.jitterPx}px</span></div>
+            <div className="flex justify-between"><span className="text-[#8488AD]">CAMERA</span><span className={cameraStatus === "active" ? "text-[#39E6FF]" : "text-[#B4B7D6]"}>{cameraStatus.toUpperCase()}</span></div>
+            <div className="flex justify-between"><span className="text-[#8488AD]">HANDS</span><span className="text-white">{handCount}</span></div>
+            <div className="flex justify-between"><span className="text-[#8488AD]">LANDMARKS</span><span className="text-[#39E6FF]">{geomReadout.landmarks}/21</span></div>
+            <div className="flex justify-between"><span className="text-[#8488AD]">HAND ID</span><span className="text-[#E5E6FA]">{geomReadout.hand}</span></div>
+            <div className="flex justify-between"><span className="text-[#8488AD]">PALM ANGLE</span><span className="text-[#E5E6FA]">{geomReadout.angle}°</span></div>
+            <div className="flex justify-between"><span className="text-[#8488AD]">PALM SCALE</span><span className="text-[#E5E6FA]">{geomReadout.scale}</span></div>
+            <div className="flex justify-between"><span className="text-[#8488AD]">CONFIDENCE</span><span className="text-[#39E6FF]">{Math.round(confidence * 100)}%</span></div>
+            <div className="flex justify-between"><span className="text-[#8488AD]">FPS</span><span className="text-[#E5E6FA]">{diagnostics.fps}</span></div>
+            <div className="flex justify-between"><span className="text-[#8488AD]">BRIGHTNESS</span><span className="text-[#E5E6FA]">{diagnostics.brightness}/255</span></div>
+            <div className="flex justify-between"><span className="text-[#8488AD]">JITTER</span><span className="text-[#E5E6FA]">{diagnostics.jitterPx}px</span></div>
           </div>
 
           {cameraBlocked && cameraStatus === "active" && (
-            <p className="border border-[#c92a2a]/60 bg-[#c92a2a]/15 p-2 text-[9px] text-[#f0a8a8]">
+            <p className="border border-[#FF365F]/60 bg-[#FF365F]/15 p-2 text-[9px] text-[#f0a8a8]">
               Privacy shutter / blocked camera detected. Open your webcam shutter so a real hand is visible.
             </p>
           )}
@@ -481,7 +481,7 @@ export function HolographicCalibrationExperience({
                 cy="170"
                 r="164"
                 fill="none"
-                stroke={isComplete ? "rgba(0,230,118,0.55)" : "rgba(184,196,188,0.3)"}
+                stroke={isComplete ? "rgba(117, 69, 255,0.55)" : "rgba(184,196,188,0.3)"}
                 strokeWidth="1"
                 strokeDasharray="8 10"
                 className={settings.reducedMotion ? "" : "origin-center animate-[spin_28s_linear_infinite]"}
@@ -492,7 +492,7 @@ export function HolographicCalibrationExperience({
                 cy="170"
                 r={radius}
                 fill="none"
-                stroke={isComplete ? "#00e676" : "#10b981"}
+                stroke={isComplete ? "#39E6FF" : "#318BFF"}
                 strokeWidth="5"
                 strokeDasharray={circ}
                 strokeDashoffset={dashOffset}
@@ -504,14 +504,14 @@ export function HolographicCalibrationExperience({
                 cy="170"
                 r="128"
                 fill="none"
-                stroke="rgba(16,185,129,0.28)"
+                stroke="rgba(49, 139, 255,0.28)"
                 strokeWidth="1"
                 strokeDasharray="3 6"
                 className={settings.reducedMotion ? "" : "origin-center animate-[spin_18s_linear_infinite_reverse]"}
               />
             </svg>
 
-            <div className={`relative h-[236px] w-[236px] overflow-hidden rounded-full border-2 ${isComplete ? "border-[#00e676]" : "border-[#8fa196]"} bg-[#030705]`}>
+            <div className={`relative h-[236px] w-[236px] overflow-hidden rounded-full border-2 ${isComplete ? "border-[#39E6FF]" : "border-[#9295B5]"} bg-[#030705]`}>
               <video
                 ref={scanVideoRef}
                 playsInline
@@ -527,14 +527,14 @@ export function HolographicCalibrationExperience({
 
               {!isComplete && cameraStatus === "active" && !settings.reducedMotion && (
                 <div
-                  className="pointer-events-none absolute inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-[#00e676] to-transparent opacity-75"
+                  className="pointer-events-none absolute inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-[#39E6FF] to-transparent opacity-75"
                   style={{ top: "50%" }}
                 />
               )}
 
               {cameraStatus !== "active" && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-5 text-center">
-                  <Camera className="mb-2 h-8 w-8 text-[#00e676]" />
+                  <Camera className="mb-2 h-8 w-8 text-[#39E6FF]" />
                   <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-white">
                     {cameraStatus === "requesting"
                       ? "Awaiting Permission"
@@ -545,7 +545,7 @@ export function HolographicCalibrationExperience({
                   <button
                     type="button"
                     onClick={onStartCamera}
-                    className="mt-3 border border-[#00e676]/75 bg-[#00e676]/15 px-3 py-1 text-[9px] font-bold uppercase text-[#00e676] hover:bg-[#00e676]/25"
+                    className="mt-3 border border-[#39E6FF]/75 bg-[#39E6FF]/15 px-3 py-1 text-[9px] font-bold uppercase text-[#39E6FF] hover:bg-[#39E6FF]/25"
                   >
                     Activate Camera
                   </button>
@@ -553,12 +553,12 @@ export function HolographicCalibrationExperience({
               )}
 
               {isComplete && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#06180f]/82 p-4 text-center">
-                  <CheckCircle2 className="mb-2 h-10 w-10 text-[#00e676]" />
-                  <p className="text-[10px] font-bold tracking-[0.16em] text-[#e4ece7]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#06180f]/80 p-4 text-center">
+                  <CheckCircle2 className="mb-2 h-10 w-10 text-[#39E6FF]" />
+                  <p className="text-[10px] font-bold tracking-[0.16em] text-[#F3F2FF]">
                     HAND SYNCHRONIZATION COMPLETE
                   </p>
-                  <p className="mt-1 text-[9px] font-bold tracking-[0.12em] text-[#00e676]">
+                  <p className="mt-1 text-[9px] font-bold tracking-[0.12em] text-[#39E6FF]">
                     DOOMSDAY COMMAND CENTER ONLINE
                   </p>
                 </div>
@@ -567,10 +567,10 @@ export function HolographicCalibrationExperience({
           </div>
 
           <div className="mt-4 text-center">
-            <p className="text-[10px] tracking-[0.2em] text-[#10b981]">
+            <p className="text-[10px] tracking-[0.2em] text-[#318BFF]">
               STAGE {stageId} · {progressPct}%
             </p>
-            <h2 className="mt-1 text-lg font-bold tracking-[0.14em] text-[#e4ece7]">{meta.title}</h2>
+            <h2 className="mt-1 text-lg font-bold tracking-[0.14em] text-[#F3F2FF]">{meta.title}</h2>
             <p className="mt-1 max-w-md text-[11px] text-[#9ab0a3]">{meta.subtitle}</p>
           </div>
         </section>
@@ -579,23 +579,23 @@ export function HolographicCalibrationExperience({
         <aside className="hud-frame space-y-3 p-3.5 text-[10px]">
           <span className="hud-bracket-tr" />
           <span className="hud-bracket-bl" />
-          <p className="border-b border-[#26382d] pb-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[#00e676]">
+          <p className="border-b border-[#2D335E] pb-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[#39E6FF]">
             Gauntlet Check
           </p>
 
           {stageId === "A" && (
             <div className="space-y-2">
-              <p className="text-[#c9d6ce]">Show an open palm inside the ring to acquire landmark lock.</p>
-              <div className={`border p-2.5 ${handCount > 0 ? "border-[#00e676] bg-[#00e676]/12 text-[#00e676]" : "border-[#2a3f32] text-[#89998f]"}`}>
+              <p className="text-[#C5C8E6]">Show an open palm inside the ring to acquire landmark lock.</p>
+              <div className={`border p-2.5 ${handCount > 0 ? "border-[#39E6FF] bg-[#39E6FF]/10 text-[#39E6FF]" : "border-[#313766] text-[#8E92B5]"}`}>
                 {handCount > 0 ? `✓ ${handCount} hand(s) acquired (${currentGesture})` : "Scanning environment..."}
               </div>
             </div>
           )}
 
           {stageId === "B" && (
-            <div className="space-y-1.5 border border-[#2a3f32] bg-[#08150d] p-2.5 text-[#c9d6ce]">
-              <p>Palm Scale: <strong className="text-[#00e676]">{geomReadout.scale}</strong></p>
-              <p>Orientation: <strong className="text-[#00e676]">{geomReadout.angle}°</strong></p>
+            <div className="space-y-1.5 border border-[#313766] bg-[#08150d] p-2.5 text-[#C5C8E6]">
+              <p>Palm Scale: <strong className="text-[#39E6FF]">{geomReadout.scale}</strong></p>
+              <p>Orientation: <strong className="text-[#39E6FF]">{geomReadout.angle}°</strong></p>
               <p>Landmarks: <strong className="text-white">{geomReadout.landmarks}/21</strong></p>
             </div>
           )}
@@ -606,7 +606,7 @@ export function HolographicCalibrationExperience({
                 <div
                   key={g}
                   className={`border px-2 py-2 text-center text-[9px] ${
-                    learned[g] ? "border-[#00e676]/75 bg-[#00e676]/15 text-[#00e676]" : "border-[#26382d] text-[#89998f]"
+                    learned[g] ? "border-[#39E6FF]/75 bg-[#39E6FF]/15 text-[#39E6FF]" : "border-[#2D335E] text-[#8E92B5]"
                   }`}
                 >
                   {learned[g] ? "✓ " : ""}{g.replace(/_/g, " ")}
@@ -617,8 +617,8 @@ export function HolographicCalibrationExperience({
 
           {stageId === "D" && (
             <div className="space-y-2">
-              <p className="text-[#c9d6ce]">Tap each node while pointing toward it ({spatialPoints.length}/5).</p>
-              <div className="relative h-36 border border-[#2a3f32] bg-[#050d08]">
+              <p className="text-[#C5C8E6]">Tap each node while pointing toward it ({spatialPoints.length}/5).</p>
+              <div className="relative h-36 border border-[#313766] bg-[#050d08]">
                 {SPATIAL_NODES.map((n, i) => (
                   <button
                     key={n.id}
@@ -627,8 +627,8 @@ export function HolographicCalibrationExperience({
                     style={{ left: `${n.x}%`, top: `${n.y}%` }}
                     className={`absolute -translate-x-1/2 -translate-y-1/2 border px-1.5 py-0.5 text-[8px] ${
                       i < spatialPoints.length
-                        ? "border-[#00e676] bg-[#00e676]/20 text-[#00e676]"
-                        : "border-[#8fa196] bg-[#0b1910] text-[#dbe4de]"
+                        ? "border-[#39E6FF] bg-[#39E6FF]/20 text-[#39E6FF]"
+                        : "border-[#9295B5] bg-[#0b1910] text-[#E5E6FA]"
                     }`}
                   >
                     {n.label}
@@ -640,7 +640,7 @@ export function HolographicCalibrationExperience({
 
           {stageId === "E" && (
             <div className="space-y-2">
-              <p className="text-[#c9d6ce]">Select each emerald reactor target ({targetsHit}/5).</p>
+              <p className="text-[#C5C8E6]">Select each emerald reactor target ({targetsHit}/5).</p>
               <div className="flex flex-wrap gap-2">
                 {[0, 1, 2, 3, 4].map((i) => (
                   <button
@@ -649,8 +649,8 @@ export function HolographicCalibrationExperience({
                     onClick={() => setTargetsHit((n) => Math.max(n, i + 1))}
                     className={`h-10 w-10 border text-[10px] font-bold ${
                       i < targetsHit
-                        ? "border-[#00e676] bg-[#00e676]/20 text-[#00e676]"
-                        : "border-[#8fa196] bg-[#0b1910] text-[#dbe4de]"
+                        ? "border-[#39E6FF] bg-[#39E6FF]/20 text-[#39E6FF]"
+                        : "border-[#9295B5] bg-[#0b1910] text-[#E5E6FA]"
                     }`}
                   >
                     T{i + 1}
@@ -662,10 +662,10 @@ export function HolographicCalibrationExperience({
 
           {stageId === "F" && (
             <div className="space-y-1.5 text-[10px]">
-              <p>Tracking Quality: <strong className="text-[#00e676]">{calibrationResult.trackingQuality}%</strong></p>
+              <p>Tracking Quality: <strong className="text-[#39E6FF]">{calibrationResult.trackingQuality}%</strong></p>
               <p>Diagnostic Score: <strong className="text-white">{calibrationResult.overallDiagnosticScore}/100</strong></p>
-              <p>Preset: <strong className="text-[#00e676] uppercase">{PRESET_CONFIGS[calibrationResult.recommendedPreset].label}</strong></p>
-              <p className="border border-[#26382d] bg-[#08150d] p-2 text-[9px] text-[#89998f]">
+              <p>Preset: <strong className="text-[#39E6FF] uppercase">{PRESET_CONFIGS[calibrationResult.recommendedPreset].label}</strong></p>
+              <p className="border border-[#2D335E] bg-[#08150d] p-2 text-[9px] text-[#8E92B5]">
                 Measured session diagnostics only — not scientifically validated accuracy.
               </p>
             </div>
@@ -673,8 +673,8 @@ export function HolographicCalibrationExperience({
 
           {stageId === "G" && (
             <div className="space-y-2.5">
-              <p className="font-bold text-[#00e676]">DOCTOR DOOM SYSTEM ONLINE</p>
-              <p className="text-[#c9d6ce]">
+              <p className="font-bold text-[#39E6FF]">DOCTOR DOOM SYSTEM ONLINE</p>
+              <p className="text-[#C5C8E6]">
                 Apply measured gauntlet calibration ({PRESET_CONFIGS[calibrationResult.recommendedPreset].label}) and enter the chamber.
               </p>
               <button
@@ -683,7 +683,7 @@ export function HolographicCalibrationExperience({
                   onApplyCalibration(calibrationResult, true);
                   onClose();
                 }}
-                className="w-full border border-[#00e676]/85 bg-[#00e676]/20 py-2 font-bold uppercase tracking-[0.14em] text-[#00e676] hover:bg-[#00e676]/30"
+                className="w-full border border-[#39E6FF]/85 bg-[#39E6FF]/20 py-2 font-bold uppercase tracking-[0.14em] text-[#39E6FF] hover:bg-[#39E6FF]/30"
               >
                 Enter Command Center
               </button>
@@ -693,21 +693,21 @@ export function HolographicCalibrationExperience({
       </main>
 
       {/* Bottom Voice & Controls Bar */}
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#2e4538] bg-[#06100a]/90 px-5 py-3 text-[10px]">
-        <p className="max-w-2xl truncate text-[#b8c4bc]">
-          <span className="mr-2 font-bold text-[#00e676]">[DOOM]</span>
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#353C6E] bg-[#06100a]/90 px-5 py-3 text-[10px]">
+        <p className="max-w-2xl truncate text-[#B4B7D6]">
+          <span className="mr-2 font-bold text-[#39E6FF]">[DOOM]</span>
           {autoAdvanceMsg || meta.voice}
         </p>
 
         <div className="flex items-center gap-2">
-          <span className="hidden border border-[#00e676]/45 bg-[#00e676]/12 px-2 py-0.5 text-[8px] font-bold uppercase tracking-[0.12em] text-[#00e676] sm:inline-block">
+          <span className="hidden border border-[#39E6FF]/45 bg-[#39E6FF]/10 px-2 py-0.5 text-[8px] font-bold uppercase tracking-[0.12em] text-[#39E6FF] sm:inline-block">
             Auto-Advance
           </span>
           <button
             type="button"
             disabled={stageIdx === 0}
             onClick={() => setStageIdx((i) => Math.max(0, i - 1))}
-            className="inline-flex items-center gap-1 border border-[#2b3d33] px-3 py-1 text-[#c9d6ce] disabled:opacity-40"
+            className="inline-flex items-center gap-1 border border-[#313766] px-3 py-1 text-[#C5C8E6] disabled:opacity-40"
           >
             <ChevronLeft className="h-3.5 w-3.5" /> Back
           </button>
@@ -715,7 +715,7 @@ export function HolographicCalibrationExperience({
             type="button"
             disabled={stageIdx >= stages.length - 1}
             onClick={() => setStageIdx((i) => Math.min(stages.length - 1, i + 1))}
-            className="inline-flex items-center gap-1 border border-[#00e676] bg-[#00e676]/15 px-3 py-1 font-bold text-[#00e676] disabled:opacity-40"
+            className="inline-flex items-center gap-1 border border-[#39E6FF] bg-[#39E6FF]/15 px-3 py-1 font-bold text-[#39E6FF] disabled:opacity-40"
           >
             Next Stage <ChevronRight className="h-3.5 w-3.5" />
           </button>

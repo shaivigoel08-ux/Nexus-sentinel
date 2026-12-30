@@ -21,10 +21,10 @@ interface Props {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  healthy: "#34d399",
+  healthy: "#39E6FF",
   suspicious: "#fbbf24",
-  isolated: "#fb7185",
-  recovering: "#22d3ee",
+  isolated: "#FF6E8E",
+  recovering: "#39E6FF",
 };
 
 function computeHierarchyPositions(nodes: NetworkNode[]): Record<number, { x: number; y: number }> {
@@ -155,7 +155,7 @@ export const TopologyGraph = forwardRef<TopologyGraphHandle, Props>(function Top
           {
             selector: "node:selected",
             style: {
-              "border-color": "#22d3ee",
+              "border-color": "#39E6FF",
               "border-width": 3,
               "background-opacity": 1,
               "font-size": 9,
@@ -167,7 +167,7 @@ export const TopologyGraph = forwardRef<TopologyGraphHandle, Props>(function Top
             selector: "edge",
             style: {
               width: 0.7,
-              "line-color": (ele: cytoscape.EdgeSingular) => (ele.data("active") ? "#1d2c44" : "#fb7185"),
+              "line-color": (ele: cytoscape.EdgeSingular) => (ele.data("active") ? "#1d2c44" : "#FF6E8E"),
               "line-style": (ele: cytoscape.EdgeSingular) => (ele.data("active") ? "solid" : "dashed"),
               opacity: 0.6,
               "curve-style": "bezier",
@@ -177,7 +177,7 @@ export const TopologyGraph = forwardRef<TopologyGraphHandle, Props>(function Top
             selector: "edge.highlighted",
             style: {
               width: 1.8,
-              "line-color": "#22d3ee",
+              "line-color": "#39E6FF",
               opacity: 0.95,
               "z-index": 15,
             },

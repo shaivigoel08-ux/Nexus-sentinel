@@ -4,8 +4,20 @@
 
 :root {
   color-scheme: dark;
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", ui-monospace, monospace;
+  --font-display: var(--font-michroma), "Michroma", sans-serif;
+  --font-heading: var(--font-oxanium), "Oxanium", sans-serif;
+  --font-sans: var(--font-exo2), "Exo 2", system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-oxanium), "Oxanium", "JetBrains Mono", ui-monospace, monospace;
+  --ns-bg-primary: #070711;
+  --ns-bg-secondary: #101329;
+  --ns-bg-card: #14172B;
+  --ns-violet: #7545FF;
+  --ns-blue: #318BFF;
+  --ns-cyan: #39E6FF;
+  --ns-magenta: #D34BFF;
+  --ns-crimson: #FF365F;
+  --ns-text: #F3F2FF;
+  --ns-muted: #9295B5;
 }
 
 * {
@@ -16,20 +28,149 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background-color: #06110C;
-  color: #E6F0E9;
+  background-color: #070711;
+  color: #F3F2FF;
   font-family: var(--font-sans);
+  font-weight: 400;
+  letter-spacing: 0.012em;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ===== 1. 3D METALLIC & HOLOGRAPHIC TYPOGRAPHY ===== */
+h1 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.048em;
+  background: linear-gradient(180deg, #FFFFFF 0%, #E2EBFF 46%, #9DB4FF 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: #F3F2FF;
+  -webkit-text-fill-color: transparent;
+  filter:
+    drop-shadow(0 1px 0 rgba(22, 24, 56, 0.95))
+    drop-shadow(0 2px 0 rgba(12, 14, 34, 0.92))
+    drop-shadow(0 3px 0 rgba(7, 8, 22, 0.9))
+    drop-shadow(0 8px 18px rgba(0, 0, 0, 0.72))
+    drop-shadow(0 0 22px rgba(117, 69, 255, 0.34));
+  transform: perspective(900px) translateZ(14px);
+}
+
+/* Keep intro overlay titles cleanly solid white/cyan without clipping conflicts */
+[role="dialog"] h1 {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  filter: none;
+  transform: none;
+}
+
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading);
+  letter-spacing: 0.045em;
+  text-shadow:
+    0 1px 0 rgba(8, 10, 24, 0.95),
+    0 4px 12px rgba(0, 0, 0, 0.65),
+    0 0 18px rgba(57, 230, 255, 0.14);
+}
+
+/* Holographic projected KPI numerals */
+main .tabular.text-2xl,
+main .tabular.text-3xl,
+main .tabular.font-bold {
+  text-shadow:
+    0 1px 0 rgba(10, 14, 34, 0.95),
+    0 2px 0 rgba(6, 8, 20, 0.85),
+    0 6px 14px rgba(0, 0, 0, 0.75),
+    0 0 16px rgba(57, 230, 255, 0.24);
+}
+
+nav a,
+nav button,
+button,
+.btn {
+  font-family: var(--font-heading);
+  letter-spacing: 0.055em;
+}
+
+aside a[href="/"] p:first-child {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-shadow:
+    0 1px 0 rgba(10, 12, 30, 0.95),
+    0 4px 14px rgba(57, 230, 255, 0.26);
+}
+
+p,
+li,
+td,
+input,
+select,
+textarea {
+  font-family: var(--font-sans);
 }
 
 body {
   min-height: 100vh;
   background-image:
-    radial-gradient(circle at 50% 0%, rgba(0, 217, 139, 0.06), transparent 46%),
-    linear-gradient(to right, rgba(0, 217, 139, 0.022) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(0, 217, 139, 0.022) 1px, transparent 1px);
-  background-size: 100% 100%, 48px 48px, 48px 48px;
+    radial-gradient(ellipse 68% 42% at 18% -6%, rgba(117, 69, 255, 0.18), transparent 62%),
+    radial-gradient(ellipse 56% 36% at 84% 4%, rgba(49, 139, 255, 0.14), transparent 60%),
+    radial-gradient(circle at 50% 98%, rgba(211, 75, 255, 0.08), transparent 52%);
+  background-size: 100% 100%;
+}
+
+/* ===== Spatial Keyframes (uses CSS `translate` so 3D cursor tilt on `transform` never conflicts!) ===== */
+@keyframes ns-float-a {
+  0%, 100% { translate: 0px 0px; }
+  50% { translate: 0px -4.5px; }
+}
+
+@keyframes ns-float-b {
+  0%, 100% { translate: 0px 0px; }
+  50% { translate: 0px 4px; }
+}
+
+@keyframes ns-float-c {
+  0%, 100% { translate: 0px 0px; }
+  33% { translate: 0px -3px; }
+  66% { translate: 0px 3.5px; }
+}
+
+@keyframes ns-energy-sweep {
+  0% { background-position: -220% 0; }
+  100% { background-position: 220% 0; }
+}
+
+@keyframes ns-horizon-flow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+@keyframes ns-cta-aura {
+  0%, 100% {
+    box-shadow:
+      0 3px 0 rgba(36, 22, 92, 0.96),
+      0 7px 18px -4px rgba(0, 0, 0, 0.85),
+      0 0 14px -4px rgba(117, 69, 255, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  }
+  50% {
+    box-shadow:
+      0 3px 0 rgba(18, 62, 94, 0.96),
+      0 7px 22px -4px rgba(0, 0, 0, 0.9),
+      0 0 22px -2px rgba(57, 230, 255, 0.52),
+      inset 0 1px 0 rgba(255, 255, 255, 0.44);
+  }
+}
+
+.ns-horizon-beam {
+  background: linear-gradient(90deg, transparent, #7545FF, #39E6FF, #D34BFF, #318BFF, transparent);
+  background-size: 200% 100%;
+  animation: ns-horizon-flow 6.5s linear infinite;
+  opacity: 0.78;
 }
 
 ::-webkit-scrollbar {
@@ -38,62 +179,355 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #06110C;
+  background: #070711;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1C3528;
+  background: #252A4A;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #00A86B;
+  background: #7545FF;
+}
+
+/* ===== 2. 3D FLOATING NAVIGATION & GLASS COMMAND BAR ===== */
+aside {
+  background: linear-gradient(180deg, rgba(12, 14, 34, 0.72), rgba(7, 7, 17, 0.82)) !important;
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border-color: rgba(117, 69, 255, 0.3) !important;
+  box-shadow:
+    3px 0 0 rgba(12, 14, 32, 0.88),
+    8px 0 42px -16px rgba(117, 69, 255, 0.38),
+    inset -1px 0 0 rgba(57, 230, 255, 0.14);
+}
+
+aside nav a {
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px;
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s,
+    border-color 0.2s,
+    color 0.2s,
+    box-shadow 0.22s;
+}
+
+aside nav a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(57, 230, 255, 0.18), transparent);
+  transform: translateX(-110%);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+aside nav a:hover {
+  transform: perspective(700px) translateX(4px) translateZ(6px);
+  box-shadow:
+    0 2px 0 rgba(10, 12, 28, 0.9),
+    0 6px 16px -6px rgba(117, 69, 255, 0.42),
+    inset 0 1px 0 rgba(57, 230, 255, 0.22);
+}
+
+aside nav a:hover::after {
+  transform: translateX(110%);
+}
+
+aside nav a[class*="bg-[#39E6FF]/10"] {
+  box-shadow:
+    0 2px 0 rgba(14, 24, 52, 0.92),
+    0 0 22px -6px rgba(57, 230, 255, 0.55),
+    inset 0 1px 0 rgba(57, 230, 255, 0.35),
+    inset 0 0 16px -8px rgba(117, 69, 255, 0.5);
+  transform: translateX(3px);
+}
+
+aside nav a[class*="bg-[#39E6FF]/10"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 18%;
+  bottom: 18%;
+  width: 2.5px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #7545FF, #39E6FF, #D34BFF);
+  box-shadow: 0 0 12px rgba(57, 230, 255, 0.92);
+}
+
+header {
+  background: linear-gradient(180deg, rgba(16, 19, 41, 0.68), rgba(9, 11, 26, 0.62)) !important;
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border-color: rgba(57, 230, 255, 0.22) !important;
+  box-shadow:
+    0 3px 0 rgba(8, 10, 26, 0.85),
+    0 12px 34px -14px rgba(0, 0, 0, 0.9),
+    0 6px 32px -18px rgba(57, 230, 255, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Incoming dimension staggered content materialization */
+@keyframes ns-dim-materialize {
+  0% {
+    opacity: 0.42;
+    filter: brightness(1.18);
+    translate: 0px 14px;
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+    translate: 0px 0px;
+  }
+}
+
+.ns-dim-enter main h1 {
+  animation: ns-dim-materialize 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ns-dim-enter main .panel {
+  animation: ns-dim-materialize 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ns-dim-enter main .grid > .panel:nth-child(2) { animation-delay: 0.05s; }
+.ns-dim-enter main .grid > .panel:nth-child(3) { animation-delay: 0.1s; }
+.ns-dim-enter main .grid > .panel:nth-child(4) { animation-delay: 0.15s; }
+
+/* ===== 3. 3D DATA VISUALIZATION DEPTH ===== */
+.recharts-wrapper {
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.58));
+}
+
+.recharts-area-curve,
+.recharts-line-curve {
+  filter: drop-shadow(0 0 8px rgba(57, 230, 255, 0.52));
+}
+
+.recharts-bar-rectangle path {
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.65));
+  transition: filter 0.25s ease, opacity 0.25s ease;
+}
+
+.recharts-bar-rectangle:hover path {
+  filter: drop-shadow(0 0 12px rgba(117, 69, 255, 0.85));
+}
+
+.recharts-cartesian-grid line {
+  stroke: rgba(146, 149, 181, 0.14);
+}
+
+.recharts-tooltip-wrapper {
+  outline: none;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.82));
 }
 
 @layer components {
+  /* ===== 4. EXTRUDED 3D HOLOGRAPHIC GLASS PANELS ===== */
   .panel {
-    @apply rounded-lg border border-[#1C3528] bg-[#0C1B14]/95 shadow-card;
+    position: relative;
+    border-radius: 5px;
+    transform-style: preserve-3d;
+    background:
+      radial-gradient(
+        420px circle at var(--ns-gx, 50%) var(--ns-gy, 0%),
+        rgba(57, 230, 255, 0.13),
+        transparent 58%
+      ),
+      linear-gradient(
+        155deg,
+        rgba(24, 28, 56, 0.68) 0%,
+        rgba(12, 14, 34, 0.58) 55%,
+        rgba(8, 9, 24, 0.62) 100%
+      );
+    border: 1px solid rgba(117, 69, 255, 0.3);
+    /* Real physical extruded slab thickness + ambient shadow */
+    box-shadow:
+      0 3px 0 rgba(14, 16, 40, 0.92),
+      0 4px 0 rgba(117, 69, 255, 0.26),
+      0 18px 42px -12px rgba(0, 0, 0, 0.9),
+      0 0 28px -18px rgba(117, 69, 255, 0.38),
+      inset 0 1px 0 rgba(226, 238, 255, 0.24),
+      inset 0 -1px 0 rgba(117, 69, 255, 0.16);
+    backdrop-filter: blur(20px) saturate(148%);
+    -webkit-backdrop-filter: blur(20px) saturate(148%);
+    transform: perspective(1100px) rotateX(var(--ns-rx, 0deg)) rotateY(var(--ns-ry, 0deg)) translateZ(0px);
+    transition:
+      transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.26s ease,
+      box-shadow 0.26s ease;
+    will-change: transform, translate;
+  }
+
+  /* Precision luminous edge brackets */
+  .panel::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: 5px;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, rgba(57, 230, 255, 0.8), transparent 20%, transparent 80%, rgba(211, 75, 255, 0.72)) top / 100% 1.5px no-repeat,
+      linear-gradient(90deg, rgba(117, 69, 255, 0.65), transparent 24%, transparent 76%, rgba(57, 230, 255, 0.65)) bottom / 100% 1px no-repeat;
+    opacity: 0.75;
+    transition: opacity 0.26s ease;
+  }
+
+  /* Traveling energy glint along top edge */
+  .panel::after {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: 0;
+    right: 0;
+    height: 1.5px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent 0%, rgba(57, 230, 255, 0.9) 50%, transparent 100%);
+    background-size: 40% 100%;
+    background-repeat: no-repeat;
+    animation: ns-energy-sweep 7.5s ease-in-out infinite;
+    opacity: 0.6;
+  }
+
+  /* Parallax depth separation for panel contents */
+  .panel > .panel-header,
+  .panel > h2 {
+    transform: translateZ(10px);
+  }
+
+  /* Staggered weightless floating across grid siblings */
+  .grid > .panel:nth-child(4n + 1) {
+    animation: ns-float-a 6.8s ease-in-out infinite;
+  }
+  .grid > .panel:nth-child(4n + 2) {
+    animation: ns-float-b 7.9s ease-in-out -1.8s infinite;
+  }
+  .grid > .panel:nth-child(4n + 3) {
+    animation: ns-float-c 8.6s ease-in-out -3.1s infinite;
+  }
+  .grid > .panel:nth-child(4n + 4) {
+    animation: ns-float-a 7.2s ease-in-out -4.4s infinite;
+  }
+
+  section.panel {
+    animation: ns-float-c 9.5s ease-in-out -2.2s infinite;
+  }
+
+  .panel:hover,
+  .panel:focus-within {
+    animation-play-state: paused !important;
+  }
+
+  .panel:hover {
+    border-color: rgba(57, 230, 255, 0.62);
+    box-shadow:
+      0 5px 0 rgba(14, 18, 46, 0.94),
+      0 6px 0 rgba(57, 230, 255, 0.34),
+      0 26px 56px -14px rgba(0, 0, 0, 0.96),
+      0 0 36px -10px rgba(117, 69, 255, 0.52),
+      0 0 20px -8px rgba(57, 230, 255, 0.44),
+      inset 0 1px 0 rgba(236, 246, 255, 0.38);
+  }
+
+  .panel:hover::before {
+    opacity: 1;
+  }
+
+  .panel[data-ns-tilting="1"] {
+    transform: perspective(1100px) rotateX(var(--ns-rx, 0deg)) rotateY(var(--ns-ry, 0deg)) translateZ(10px);
+    transition: transform 0.08s linear, border-color 0.2s ease, box-shadow 0.2s ease;
   }
 
   .panel-header {
-    @apply flex items-center justify-between gap-3 border-b border-[#183024] px-4 py-3;
+    @apply flex items-center justify-between gap-3 border-b border-[#252A4A]/65 px-4 py-3;
+    background: linear-gradient(90deg, rgba(117, 69, 255, 0.1), transparent 60%, rgba(57, 230, 255, 0.06));
   }
 
   .panel-title {
-    @apply font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#E6F0E9];
+    font-family: var(--font-heading);
+    @apply text-[11px] font-semibold uppercase tracking-[0.13em] text-[#F3F2FF];
   }
 
-
+  /* ===== 5. TACTILE 3D EXTRUDED BUTTONS & CONTROLS ===== */
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-[11px] font-medium tracking-wide transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45;
+    font-family: var(--font-heading);
+    @apply inline-flex items-center justify-center gap-1.5 rounded border px-3 py-1.5 text-[11px] font-medium tracking-[0.06em] transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-45;
+    position: relative;
+  }
+
+  .btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(2px) !important;
   }
 
   .btn-primary {
-    @apply btn border-[#00D98B]/60 bg-[#00D98B]/10 text-[#00D98B] hover:bg-[#00D98B]/20;
+    @apply btn border-[#39E6FF]/70 bg-gradient-to-b from-[#7545FF]/50 to-[#318BFF]/35 text-[#F3F2FF] hover:border-[#39E6FF] hover:from-[#7545FF]/65 hover:to-[#318BFF]/50;
+    animation: ns-cta-aura 3.6s ease-in-out infinite;
+  }
+
+  .btn-primary:active:not(:disabled) {
+    box-shadow:
+      0 1px 0 rgba(36, 22, 92, 0.96),
+      0 2px 8px rgba(0, 0, 0, 0.8),
+      inset 0 1px 3px rgba(0, 0, 0, 0.35) !important;
   }
 
   .btn-ghost {
-    @apply btn border-[#1C3528] bg-[#10251A]/80 text-[#E6F0E9] hover:border-[#A8B7AE]/50 hover:bg-[#143022];
+    @apply btn border-[#2D3460] bg-gradient-to-b from-[#1A1F40]/90 to-[#0E1126]/90 text-[#F3F2FF] backdrop-blur-md hover:border-[#7545FF]/80;
+    box-shadow:
+      0 3px 0 rgba(8, 10, 24, 0.95),
+      0 6px 16px -6px rgba(0, 0, 0, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  .btn-ghost:active:not(:disabled) {
+    box-shadow:
+      0 1px 0 rgba(8, 10, 24, 0.95),
+      inset 0 1px 4px rgba(0, 0, 0, 0.5);
   }
 
   .btn-danger {
-    @apply btn border-[#EF4444]/50 bg-[#EF4444]/10 text-[#FCA5A5] hover:bg-[#EF4444]/20;
+    @apply btn border-[#FF365F]/65 bg-gradient-to-b from-[#FF365F]/30 to-[#A31637]/25 text-[#FFD1DB] hover:bg-[#FF365F]/35;
+    box-shadow:
+      0 3px 0 rgba(74, 10, 26, 0.95),
+      0 6px 16px -4px rgba(255, 54, 95, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
 
   .btn-success {
-    @apply btn border-[#10B981]/50 bg-[#10B981]/10 text-[#6EE7B7] hover:bg-[#10B981]/20;
+    @apply btn border-[#318BFF]/65 bg-gradient-to-b from-[#318BFF]/30 to-[#1D4E9E]/25 text-[#C2DCFF] hover:bg-[#318BFF]/35;
+    box-shadow:
+      0 3px 0 rgba(14, 34, 72, 0.95),
+      0 6px 16px -4px rgba(49, 139, 255, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
 
+  /* Recessed beveled 3D input wells */
   .input {
-    @apply w-full rounded-md border border-[#1C3528] bg-[#06110C] px-2.5 py-1.5 text-xs text-[#E6F0E9] placeholder:text-[#667B70] focus:border-[#00D98B] focus:outline-none focus:ring-1 focus:ring-[#00D98B]/30;
+    @apply w-full rounded border border-[#252A4A] bg-[#070814]/90 px-2.5 py-1.5 text-xs text-[#F3F2FF] placeholder:text-[#666A8E] backdrop-blur-md focus:border-[#39E6FF] focus:outline-none focus:ring-1 focus:ring-[#7545FF]/50;
+    box-shadow:
+      inset 0 2px 6px rgba(0, 0, 0, 0.72),
+      inset 0 -1px 0 rgba(57, 230, 255, 0.14);
   }
 
   .label {
-    @apply mb-1 block font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[#91A49A];
+    font-family: var(--font-heading);
+    @apply mb-1 block text-[10px] font-medium uppercase tracking-[0.12em] text-[#9295B5];
   }
 
+  /* Micro-raised holographic badge capsules */
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em];
+    font-family: var(--font-heading);
+    @apply inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] backdrop-blur-sm;
+    box-shadow:
+      0 2px 0 rgba(5, 7, 18, 0.9),
+      0 4px 10px -4px rgba(0, 0, 0, 0.75),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18);
   }
 
   .data-table {
@@ -101,15 +535,19 @@ body {
   }
 
   .data-table th {
-    @apply whitespace-nowrap border-b border-[#1C3528] bg-[#091811] px-3.5 py-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#91A49A];
+    font-family: var(--font-heading);
+    @apply whitespace-nowrap border-b border-[#252A4A] bg-[#101329]/85 px-3.5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#9295B5];
+    box-shadow: inset 0 -1px 0 rgba(117, 69, 255, 0.28);
   }
 
   .data-table td {
-    @apply border-b border-[#14281E] px-3.5 py-2.5 text-[#E6F0E9];
+    font-family: var(--font-sans);
+    @apply border-b border-[#1E223D]/80 px-3.5 py-2.5 text-[#F3F2FF] transition-all duration-150;
   }
 
   .data-table tr:hover td {
-    @apply bg-[#10251A];
+    background: linear-gradient(90deg, rgba(117, 69, 255, 0.16), rgba(57, 230, 255, 0.07));
+    box-shadow: inset 0 1px 0 rgba(57, 230, 255, 0.16);
   }
 
   .mono {
@@ -122,16 +560,131 @@ body {
   }
 }
 
-.recharts-cartesian-grid line {
-  stroke: rgba(145, 164, 154, 0.12);
+/* Master FX kill-switch cleanly flattens floating & specular sweeps */
+.ns-fx-off .panel,
+.ns-fx-off .panel::after,
+.ns-fx-off .btn-primary,
+.ns-fx-off .ns-horizon-beam {
+  animation: none !important;
+  transform: none !important;
 }
 
-.recharts-tooltip-wrapper {
-  outline: none;
+/* ===== SUPERHERO DIMENSIONAL POWER MODES ===== */
+
+/* Time Freeze: suspends all decorative floating, orbital & shimmer animations */
+[data-ns-time-freeze="1"] .panel,
+[data-ns-time-freeze="1"] .panel::after,
+[data-ns-time-freeze="1"] .btn-primary,
+[data-ns-time-freeze="1"] .ns-horizon-beam,
+[data-ns-time-freeze="1"] .nsx-spin-slow,
+[data-ns-time-freeze="1"] .nsx-spin-med,
+[data-ns-time-freeze="1"] .nsx-spin-ccw-slow {
+  animation-play-state: paused !important;
 }
+
+/* Gravity Control: Low Zero-G buoyancy & Reverse anti-gravity drift */
+[data-ns-gravity="low"] .panel {
+  translate: 0px -8px;
+  animation-duration: 13s !important;
+  transition: translate 0.7s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, box-shadow 0.2s;
+}
+
+[data-ns-gravity="reverse"] .panel {
+  translate: 0px 10px;
+  rotate: -0.6deg;
+  box-shadow:
+    0 -3px 0 rgba(211, 75, 255, 0.45),
+    0 -18px 40px -12px rgba(211, 75, 255, 0.32),
+    inset 0 -1px 0 rgba(57, 230, 255, 0.38) !important;
+  transition: translate 0.7s cubic-bezier(0.22, 1, 0.36, 1), rotate 0.7s ease;
+}
+
+/* X-Ray Vision: transparent holographic wireframe + pulsing crimson threat lines */
+[data-ns-xray="1"] .panel {
+  background: rgba(6, 12, 28, 0.28) !important;
+  border-color: rgba(57, 230, 255, 0.65) !important;
+  backdrop-filter: blur(4px) !important;
+}
+
+[data-ns-xray="1"] .data-table tr:has(.text-\[\#FF365F\]) td,
+[data-ns-xray="1"] .chip[class*="FF365F"] {
+  box-shadow: 0 0 18px rgba(255, 54, 95, 0.65) !important;
+  border-color: #FF365F !important;
+}
+
+/* Energy Blast panel ripple reaction */
+@keyframes ns-blast-wave {
+  0% { scale: 1; box-shadow: 0 0 0 0 rgba(57, 230, 255, 0.7); }
+  40% { scale: 1.028; box-shadow: 0 0 38px 2px rgba(57, 230, 255, 0.65), 0 0 60px rgba(117, 69, 255, 0.45); }
+  100% { scale: 1; }
+}
+
+.ns-blast-react {
+  animation: ns-blast-wave 0.62s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+/* Multiverse Shift alternate cosmic realm tints */
+[data-ns-shift="solar"] .ns-horizon-beam {
+  background: linear-gradient(90deg, transparent, #F59E0B, #FF365F, #FCD34D, transparent);
+}
+[data-ns-shift="solar"] .panel {
+  border-color: rgba(245, 158, 11, 0.42);
+}
+
+[data-ns-shift="astral"] .ns-horizon-beam {
+  background: linear-gradient(90deg, transparent, #318BFF, #FFFFFF, #39E6FF, transparent);
+}
+[data-ns-shift="astral"] .panel {
+  border-color: rgba(224, 247, 255, 0.38);
+}
+
+[data-ns-shift="void"] .ns-horizon-beam {
+  background: linear-gradient(90deg, transparent, #D34BFF, #F59E0B, #7545FF, transparent);
+}
+[data-ns-shift="void"] .panel {
+  border-color: rgba(211, 75, 255, 0.45);
+}
+
+/* Smooth 3D depth materialization on viewport scroll reveal */
+@keyframes ns-depth-in {
+  0% {
+    opacity: 0.72;
+    transform: perspective(1000px) translateY(14px) rotateX(2.2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1000px) translateY(0px) rotateX(0deg);
+  }
+}
+
+.panel.ns-revealed:not([data-ns-tilting="1"]) {
+  animation-name: ns-depth-in, ns-float-a;
+  animation-duration: 0.65s, 7.6s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1), ease-in-out;
+  animation-iteration-count: 1, infinite;
+  animation-delay: 0s, 0.65s;
+}
+
+.grid > .panel.ns-revealed:nth-child(4n + 2):not([data-ns-tilting="1"]) {
+  animation-name: ns-depth-in, ns-float-b;
+  animation-duration: 0.7s, 8.2s;
+}
+
+.grid > .panel.ns-revealed:nth-child(4n + 3):not([data-ns-tilting="1"]) {
+  animation-name: ns-depth-in, ns-float-c;
+  animation-duration: 0.75s, 8.9s;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .panel,
+  h1 {
+    transform: none !important;
   }
 }
