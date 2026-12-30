@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { PageCinematicStrip } from "@/cinematic/PageCinematicStrip";
 import { AlertTriangle, Cpu, Info, Play, RefreshCw, ShieldAlert, Sparkles } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { analystTokenHeader, apiPost, ApiError } from "@/services/api";
@@ -305,7 +306,7 @@ export default function MLExplainabilityPage() {
                       />
                       <Bar dataKey="signed_contribution" name="Signed Contribution">
                         {topFeatures.map((entry, idx) => (
-                          <Cell key={idx} fill={(entry.signed_contribution ?? 0) >= 0 ? "#fb7185" : "#22d3ee"} />
+                          <Cell key={idx} fill={(entry.signed_contribution ?? 0) >= 0 ? "#FF6E8E" : "#39E6FF"} />
                         ))}
                       </Bar>
                     </BarChart>
@@ -353,6 +354,15 @@ export default function MLExplainabilityPage() {
       ) : (
         <EmptyState message="Run an evaluation above to inspect ML score calibration, conditioning fallback, and feature attribution." />
       )}
+      <div className="mt-4">
+        <PageCinematicStrip
+          title="Explainability FX"
+          actions={[
+            { kind: "experience", id: "core", label: "AI Intelligence Core" },
+            { kind: "experience", id: "timeline", label: "Timeline Divergence" },
+          ]}
+        />
+      </div>
     </div>
   );
 }

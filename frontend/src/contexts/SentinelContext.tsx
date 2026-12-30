@@ -1,8 +1,14 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { apiGet } from "@/services/api";
+import { ApiError, apiGet } from "@/services/api";
 import { sentinelSocket, type ConnectionState, type WsEvent } from "@/services/ws";
+import {
+  DEMO_ATTACK_PATHS,
+  DEMO_DASHBOARD_OVERVIEW,
+  DEMO_LIVE_EVENTS,
+  DEMO_SIMULATION_STATUS,
+} from "@/cinematic/demoData";
 import type {
   AttackPathOverlay,
   DashboardOverview,
@@ -224,7 +230,19 @@ export function SentinelProvider({ children }: { children: React.ReactNode }) {
           pending_approvals: ov.response_automation?.pending_approvals ?? 0,
         });
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 0 || err.status === 408)) {
+        const ov = DEMO_DASHBOARD_OVERVIEW;
+        setGlobalPosture({
+          security_posture: ov.security_posture ?? "ELEVATED",
+          threat_exposure_score: ov.threat_exposure_score ?? 0,
+          network_health_score: ov.network_health_score ?? 100,
+          critical_incidents: ov.critical_incidents ?? 0,
+          compromised_nodes: ov.compromised_nodes ?? 0,
+          open_alerts: ov.open_alerts ?? 0,
+          pending_approvals: ov.response_automation?.pending_approvals ?? 0,
+        });
+      }
       // silent during test mocks or transient offline states
     }
   }, []);
@@ -235,7 +253,12 @@ export function SentinelProvider({ children }: { children: React.ReactNode }) {
       setSimulation(status);
       setSimulationError(null);
     } catch (err) {
-      setSimulationError(err instanceof Error ? err.message : "Unable to load simulation status");
+      if (err instanceof ApiError && (err.status === 0 || err.status === 408)) {
+        setSimulation(DEMO_SIMULATION_STATUS);
+        setSimulationError(null);
+      } else {
+        setSimulationError(err instanceof Error ? err.message : "Unable to load simulation status");
+      }
     }
   }, []);
 
@@ -277,7 +300,18 @@ export function SentinelProvider({ children }: { children: React.ReactNode }) {
       })
       .catch((err) => {
         if (cancelled) return;
-        setSimulationError(err instanceof Error ? err.message : "Unable to load simulation status");
+        if (err instanceof ApiError && (err.status === 0 || err.status === 408)) {
+          setSimulation(DEMO_SIMULATION_STATUS);
+          setLiveEvents((prev) => (prev.length ? prev : DEMO_LIVE_EVENTS));
+          setAttackPaths((prev) => (prev.length ? prev : DEMO_ATTACK_PATHS));
+          setAuthRequired(false);
+          setSimulationError(null);
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("nsx:demo-mode", { detail: { active: true } }));
+          }
+        } else {
+          setSimulationError(err instanceof Error ? err.message : "Unable to load simulation status");
+        }
       });
     // The helper only commits fetched records after its asynchronous request completes.
     // eslint-disable-next-line react-hooks/set-state-in-effect

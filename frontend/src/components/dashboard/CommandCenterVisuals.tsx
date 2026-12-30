@@ -45,10 +45,10 @@ export function MockupKpiCard({
   href?: string;
 }) {
   const toneCls = {
-    emerald: "text-[#34d399]",
-    rose: "text-[#fb7185]",
+    emerald: "text-[#39E6FF]",
+    rose: "text-[#FF6E8E]",
     amber: "text-[#fbbf24]",
-    cyan: "text-[#38bdf8]",
+    cyan: "text-[#39E6FF]",
   }[metaTone];
 
   const card = (
@@ -80,7 +80,7 @@ export function SecurityOverviewGauge({
   exposureScore: number | null;
 }) {
   const clamped = Math.max(0, Math.min(100, score));
-  const color = clamped >= 80 ? "#22c55e" : clamped >= 60 ? "#f59e0b" : "#f43f5e";
+  const color = clamped >= 80 ? "#22c55e" : clamped >= 60 ? "#f59e0b" : "#FF365F";
   const ratingText = clamped >= 85 ? "Excellent" : clamped >= 70 ? "Good" : clamped >= 50 ? "Elevated" : "Critical";
   const r = 56;
   const circ = 2 * Math.PI * r;
@@ -134,7 +134,7 @@ export function ThreatTrendsAreaChart({
         <h2 className="text-sm font-semibold text-white">Threat Trends (Last {windowLabel})</h2>
         <div className="flex items-center gap-4 text-[11px] text-[#9fb3d1]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-[#f43f5e]" /> Malicious
+            <span className="h-2 w-2 rounded-full bg-[#FF365F]" /> Malicious
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-[#2f80ed]" /> Blocked / Telemetry
@@ -146,20 +146,20 @@ export function ThreatTrendsAreaChart({
           <AreaChart data={data} margin={{ top: 6, right: 10, left: -22, bottom: 0 }}>
             <defs>
               <linearGradient id="maliciousGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.38} />
-                <stop offset="95%" stopColor="#f43f5e" stopOpacity={0.02} />
+                <stop offset="5%" stopColor="#FF365F" stopOpacity={0.38} />
+                <stop offset="95%" stopColor="#FF365F" stopOpacity={0.02} />
               </linearGradient>
               <linearGradient id="blockedGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="#2f80ed" stopOpacity={0.38} />
                 <stop offset="95%" stopColor="#2f80ed" stopOpacity={0.02} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="rgba(56,189,248,0.12)" />
+            <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="rgba(57, 230, 255,0.12)" />
             <XAxis dataKey="hour" tick={{ fill: "#8ea7ca", fontSize: 10, fontFamily: "var(--font-mono)" }} axisLine={false} tickLine={false} />
             <YAxis allowDecimals={false} tick={{ fill: "#8ea7ca", fontSize: 10, fontFamily: "var(--font-mono)" }} axisLine={false} tickLine={false} />
             <Tooltip {...TOOLTIP_STYLE} />
             <Area type="monotone" dataKey="events" name="Blocked / Telemetry" stroke="#2f80ed" strokeWidth={2} fill="url(#blockedGrad)" />
-            <Area type="monotone" dataKey="detections" name="Malicious" stroke="#f43f5e" strokeWidth={2.2} fill="url(#maliciousGrad)" />
+            <Area type="monotone" dataKey="detections" name="Malicious" stroke="#FF365F" strokeWidth={2.2} fill="url(#maliciousGrad)" />
           </AreaChart>
         </ResponsiveContainer>
       </div>
@@ -168,9 +168,9 @@ export function ThreatTrendsAreaChart({
 }
 
 const DIST_COLORS: Record<string, string> = {
-  CRITICAL: "#f43f5e",
+  CRITICAL: "#FF365F",
   HIGH: "#f59e0b",
-  MEDIUM: "#38bdf8",
+  MEDIUM: "#39E6FF",
   LOW: "#64748b",
 };
 
@@ -195,7 +195,7 @@ export function IncidentDistributionDonut({
     <div className="flex h-full flex-col rounded-xl border border-[#1b3563] bg-gradient-to-br from-[#0c1a33]/95 to-[#071122]/95 p-4">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-white">Incident Distribution</h2>
-        <Link href="/incidents" className="font-mono text-[10px] text-[#38bdf8] hover:underline">
+        <Link href="/incidents" className="font-mono text-[10px] text-[#39E6FF] hover:underline">
           View →
         </Link>
       </div>

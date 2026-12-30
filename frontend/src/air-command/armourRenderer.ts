@@ -91,7 +91,7 @@ function drawOverlappingPlate(
   ctx.fill();
 
   // Dark gunmetal bevel border
-  ctx.strokeStyle = "#b8c4bc";
+  ctx.strokeStyle = "#B4B7D6";
   ctx.lineWidth = Math.max(1.1, widthA * 0.065);
   ctx.stroke();
 
@@ -104,7 +104,7 @@ function drawOverlappingPlate(
   ctx.stroke();
 
   // Emerald energy circuit conduit
-  ctx.strokeStyle = combatHud ? "rgba(0, 230, 118, 0.96)" : "rgba(16, 185, 129, 0.78)";
+  ctx.strokeStyle = combatHud ? "rgba(117, 69, 255, 0.96)" : "rgba(49, 139, 255, 0.78)";
   ctx.lineWidth = Math.max(1.1, widthA * 0.075);
   ctx.beginPath();
   ctx.moveTo(len * 0.14, 0);
@@ -145,17 +145,17 @@ function drawFingertipCap(
   const grad = ctx.createRadialGradient(width * 0.1, -width * 0.1, width * 0.08, 0, 0, width * 0.7);
   grad.addColorStop(0, "#dce5df");
   grad.addColorStop(0.55, "#6b7770");
-  grad.addColorStop(1, "#1e2621");
+  grad.addColorStop(1, "#252A4A");
   ctx.fillStyle = grad;
   ctx.fill();
 
-  ctx.strokeStyle = "#bcc7c0";
+  ctx.strokeStyle = "#B9BCE0";
   ctx.lineWidth = Math.max(1.1, width * 0.08);
   ctx.stroke();
 
   // Emerald glowing tip emitter
   if (circuitAlpha > 0) {
-    ctx.fillStyle = "#00e676";
+    ctx.fillStyle = "#39E6FF";
     ctx.beginPath();
     ctx.ellipse(width * 0.12, 0, width * 0.16, width * 0.1, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -168,14 +168,14 @@ function drawKnuckleCap(ctx: CanvasRenderingContext2D, p: Pt2D, radius: number, 
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
   const g = ctx.createRadialGradient(p.x - radius * 0.25, p.y - radius * 0.25, radius * 0.12, p.x, p.y, radius);
-  g.addColorStop(0, "#d8e0db");
+  g.addColorStop(0, "#E5E6FA");
   g.addColorStop(0.45, "#4b5650");
   g.addColorStop(1, "#121915");
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = "#0e1511";
+  ctx.strokeStyle = "#101329";
   ctx.lineWidth = 1.2;
   ctx.stroke();
   ctx.restore();
@@ -215,7 +215,7 @@ export function drawMechanicalHandArmour(
     if (mode === "holographic" || prog < 0.85) {
       ctx.save();
       ctx.globalAlpha = mode === "holographic" ? 0.92 : Math.max(0, 1 - prog * 0.85);
-      ctx.strokeStyle = "rgba(16, 185, 129, 0.9)";
+      ctx.strokeStyle = "rgba(49, 139, 255, 0.9)";
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       for (const [a, b] of HAND_CONNECTIONS) {
@@ -226,7 +226,7 @@ export function drawMechanicalHandArmour(
 
       for (let i = 0; i < 21; i += 1) {
         const isTip = (FINGERTIP_INDICES as readonly number[]).includes(i);
-        ctx.fillStyle = isTip ? "#00e676" : "#b8c4bc";
+        ctx.fillStyle = isTip ? "#39E6FF" : "#B4B7D6";
         ctx.beginPath();
         ctx.arc(pts[i].x, pts[i].y, isTip ? 4.5 : 2.8, 0, Math.PI * 2);
         ctx.fill();
@@ -236,7 +236,7 @@ export function drawMechanicalHandArmour(
       if (mode === "holographic") {
         if (label && label !== "Unknown") {
           ctx.save();
-          ctx.fillStyle = "#00e676";
+          ctx.fillStyle = "#39E6FF";
           ctx.font = "bold 11px monospace";
           ctx.fillText(`DOOM // ${label.toUpperCase()}`, pts[0].x - 32, pts[0].y + 24);
           ctx.restore();
@@ -254,8 +254,8 @@ export function drawMechanicalHandArmour(
     if (palmAlpha > 0.25) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (prog - 0.12) / 0.25);
-      ctx.fillStyle = "#0e1511";
-      ctx.strokeStyle = "#0e1511";
+      ctx.fillStyle = "#101329";
+      ctx.strokeStyle = "#101329";
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
@@ -300,7 +300,7 @@ export function drawMechanicalHandArmour(
       if (circuitAlpha > 0) {
         ctx.save();
         ctx.globalAlpha = circuitAlpha;
-        ctx.strokeStyle = "#00e676";
+        ctx.strokeStyle = "#39E6FF";
         ctx.lineWidth = Math.max(2, scalePx * 0.04);
         const angle = Math.atan2(pvY, pvX);
         ctx.translate(pts[0].x - (pvX / norm) * scalePx * 0.22, pts[0].y - (pvY / norm) * scalePx * 0.22);
@@ -331,7 +331,7 @@ export function drawMechanicalHandArmour(
       pGrad.addColorStop(1, "#18201b");
       ctx.fillStyle = pGrad;
       ctx.fill();
-      ctx.strokeStyle = "#bcc7c0";
+      ctx.strokeStyle = "#B9BCE0";
       ctx.lineWidth = Math.max(1.8, scalePx * 0.04);
       ctx.stroke();
 
@@ -346,7 +346,7 @@ export function drawMechanicalHandArmour(
       ctx.stroke();
 
       // Emerald energy conduits radiating from central reactor
-      ctx.strokeStyle = "rgba(16, 185, 129, 0.72)";
+      ctx.strokeStyle = "rgba(49, 139, 255, 0.72)";
       ctx.lineWidth = 1.3;
       for (const idx of [2, 5, 9, 13, 17]) {
         ctx.beginPath();
@@ -361,12 +361,12 @@ export function drawMechanicalHandArmour(
         ctx.save();
         ctx.globalAlpha = circuitAlpha;
         const coreR = scalePx * 0.19;
-        ctx.fillStyle = "rgba(0, 230, 118, 0.2)";
+        ctx.fillStyle = "rgba(117, 69, 255, 0.2)";
         ctx.beginPath();
         ctx.arc(cx, cy, coreR * 1.48, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = "#b8c4bc";
+        ctx.strokeStyle = "#B4B7D6";
         ctx.lineWidth = 2.4;
         ctx.beginPath();
         ctx.arc(cx, cy, coreR * 1.2, 0, Math.PI * 2);
@@ -374,15 +374,15 @@ export function drawMechanicalHandArmour(
 
         const cGrad = ctx.createRadialGradient(cx, cy, coreR * 0.08, cx, cy, coreR);
         cGrad.addColorStop(0, "#d8ffe8");
-        cGrad.addColorStop(0.45, "#00e676");
-        cGrad.addColorStop(1, "rgba(16, 185, 129, 0.18)");
+        cGrad.addColorStop(0.45, "#39E6FF");
+        cGrad.addColorStop(1, "rgba(49, 139, 255, 0.18)");
         ctx.fillStyle = cGrad;
         ctx.beginPath();
         ctx.arc(cx, cy, coreR * (isCombatHud ? 0.94 + pulse * 0.12 : 1), 0, Math.PI * 2);
         ctx.fill();
 
         if (isCombatHud) {
-          ctx.strokeStyle = "rgba(0, 230, 118, 0.85)";
+          ctx.strokeStyle = "rgba(117, 69, 255, 0.85)";
           ctx.lineWidth = 1.4;
           ctx.setLineDash([7, 5]);
           const rot = (timeMs / 850) % (Math.PI * 2);
@@ -420,7 +420,7 @@ export function drawMechanicalHandArmour(
 
     if (isCombatHud && label && label !== "Unknown") {
       ctx.save();
-      ctx.fillStyle = "#00e676";
+      ctx.fillStyle = "#39E6FF";
       ctx.font = "bold 10px monospace";
       ctx.fillText(`DOOM GAUNTLET // ${label.toUpperCase()}`, pts[0].x - 46, pts[0].y + 34);
       ctx.restore();

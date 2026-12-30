@@ -47,12 +47,12 @@ export function drawHandSkeleton(
         if (py > yMax) yMax = py;
       }
       ctx.save();
-      ctx.strokeStyle = "rgba(16, 185, 129, 0.45)";
+      ctx.strokeStyle = "rgba(49, 139, 255, 0.45)";
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 4]);
       ctx.strokeRect(xMin - 8, yMin - 8, xMax - xMin + 16, yMax - yMin + 16);
       if (label && label !== "Unknown") {
-        ctx.fillStyle = "#00e676";
+        ctx.fillStyle = "#39E6FF";
         ctx.font = "bold 11px monospace";
         ctx.fillText(label.toUpperCase(), Math.max(4, xMin - 6), Math.max(12, yMin - 12));
       }
@@ -81,13 +81,13 @@ export function drawHandSkeleton(
       const y = p.y * height;
       const isTip = (FINGERTIP_INDICES as readonly number[]).includes(i);
 
-      ctx.fillStyle = isTip ? "#00e676" : "#bcc7c0";
+      ctx.fillStyle = isTip ? "#39E6FF" : "#B9BCE0";
       ctx.beginPath();
       ctx.arc(x, y, isTip ? 5 : 3, 0, Math.PI * 2);
       ctx.fill();
 
       if (isTip) {
-        ctx.strokeStyle = "rgba(16, 185, 129, 0.9)";
+        ctx.strokeStyle = "rgba(49, 139, 255, 0.9)";
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.arc(x, y, 9, 0, Math.PI * 2);
@@ -179,10 +179,10 @@ export function HolographicCursorOverlay({
           const age = (now - curr.ts) / 320;
           const alpha = Math.max(0, 1 - age) * (st.highContrast ? 0.85 : 0.55);
           ctx.strokeStyle = st.pinchActive
-            ? `rgba(0, 230, 118, ${alpha})`
+            ? `rgba(117, 69, 255, ${alpha})`
             : st.cursorFrozen
               ? `rgba(184, 196, 188, ${alpha})`
-              : `rgba(16, 185, 129, ${alpha})`;
+              : `rgba(49, 139, 255, ${alpha})`;
           ctx.lineWidth = Math.max(1, (1 - age) * 4);
           ctx.beginPath();
           ctx.moveTo(prev.x, prev.y);
@@ -198,9 +198,9 @@ export function HolographicCursorOverlay({
         if (elapsed < 650) {
           const p = elapsed / 650;
           ctx.save();
-          ctx.strokeStyle = `rgba(0, 255, 136, ${(1 - p) * 0.88})`;
+          ctx.strokeStyle = `rgba(57, 230, 255, ${(1 - p) * 0.88})`;
           ctx.lineWidth = 2;
-          ctx.shadowColor = "#00ff88";
+          ctx.shadowColor = "#39E6FF";
           ctx.shadowBlur = 12;
           ctx.beginPath();
           ctx.arc(st.lastPulse.x * w, st.lastPulse.y * h, 14 + p * 48, 0, Math.PI * 2);
@@ -216,11 +216,11 @@ export function HolographicCursorOverlay({
         const color = st.highContrast
           ? "#e6efe9"
           : st.pinchActive
-            ? "#00e676"
+            ? "#39E6FF"
             : st.cursorFrozen
-              ? "#bcc7c0"
+              ? "#B9BCE0"
               : st.navActive
-                ? "#10b981"
+                ? "#318BFF"
                 : "#6b7d72";
 
         ctx.save();
@@ -253,7 +253,7 @@ export function HolographicCursorOverlay({
         ctx.lineTo(cx, cy + 22);
         ctx.stroke();
 
-        ctx.fillStyle = st.pinchActive ? "#00ff88" : st.cursorFrozen ? "#facc15" : "#e6fffb";
+        ctx.fillStyle = st.pinchActive ? "#39E6FF" : st.cursorFrozen ? "#facc15" : "#e6fffb";
         ctx.beginPath();
         ctx.arc(cx, cy, st.pinchActive ? 4.5 : 3.2, 0, Math.PI * 2);
         ctx.fill();
@@ -278,14 +278,14 @@ export function HolographicCursorOverlay({
       {toast && (
         <div
           key={toast.id}
-          className="pointer-events-none fixed left-1/2 top-16 z-[95] -translate-x-1/2 border border-[#10b981]/60 bg-[#07110b]/95 px-4 py-2 font-mono backdrop-blur-md"
+          className="pointer-events-none fixed left-1/2 top-16 z-[95] -translate-x-1/2 border border-[#318BFF]/60 bg-[#070711]/95 px-4 py-2 font-mono backdrop-blur-md"
         >
           <div className="flex items-center gap-2.5">
-            <span className="h-2 w-2 bg-[#00e676]" />
-            <span className="text-[11px] font-bold tracking-[0.14em] text-[#00e676]">
+            <span className="h-2 w-2 bg-[#39E6FF]" />
+            <span className="text-[11px] font-bold tracking-[0.14em] text-[#39E6FF]">
               {GESTURE_LABELS[toast.gesture].name}
             </span>
-            <span className="text-[10px] text-[#d8e0db]">{toast.detail}</span>
+            <span className="text-[10px] text-[#E5E6FA]">{toast.detail}</span>
           </div>
         </div>
       )}

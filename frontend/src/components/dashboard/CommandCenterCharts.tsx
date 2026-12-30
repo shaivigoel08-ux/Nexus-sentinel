@@ -15,10 +15,10 @@ import {
 import type { DashboardOverview } from "@/types/sentinel";
 
 const SEVERITY_COLORS: Record<string, string> = {
-  CRITICAL: "#f43f5e",
-  HIGH: "#fb7185",
+  CRITICAL: "#FF365F",
+  HIGH: "#FF6E8E",
   MEDIUM: "#f59e0b",
-  LOW: "#10b981",
+  LOW: "#318BFF",
 };
 
 const TOOLTIP_STYLE = {
@@ -31,7 +31,7 @@ const TOOLTIP_STYLE = {
     color: "#e8eef7",
     padding: "6px 10px",
   },
-  cursor: { fill: "rgba(56, 189, 248, 0.06)" },
+  cursor: { fill: "rgba(57, 230, 255, 0.06)" },
 };
 
 export function ActivityTimelineChart({
@@ -97,7 +97,7 @@ export function ActivityTimelineChart({
                     dataKey="events"
                     name="Telemetry Events"
                     fill="#1e3a5f"
-                    stroke="#38bdf8"
+                    stroke="#39E6FF"
                     strokeWidth={0.6}
                     radius={[2, 2, 0, 0]}
                     maxBarSize={22}
@@ -108,10 +108,10 @@ export function ActivityTimelineChart({
                     type="monotone"
                     dataKey="detections"
                     name="Detections"
-                    stroke="#f43f5e"
+                    stroke="#FF365F"
                     strokeWidth={2}
-                    dot={{ r: 2.5, fill: "#f43f5e", strokeWidth: 0 }}
-                    activeDot={{ r: 4, fill: "#f43f5e" }}
+                    dot={{ r: 2.5, fill: "#FF365F", strokeWidth: 0 }}
+                    activeDot={{ r: 4, fill: "#FF365F" }}
                   />
                 )}
                 {seriesMode === "detections" && (
@@ -133,7 +133,7 @@ export function ActivityTimelineChart({
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 px-4 py-2 font-mono text-[10px] text-muted">
         <div className="flex items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-sm bg-[#38bdf8]/70" /> Telemetry Events
+            <span className="h-2 w-2 rounded-sm bg-[#39E6FF]/70" /> Telemetry Events
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-0.5 w-3 bg-rose-glow" /> Detections
@@ -252,10 +252,10 @@ export function ZoneExposurePanel({
         zones.map((z) => {
           const barColor =
             z.compromised > 0 || z.avg_risk >= 45
-              ? "#f43f5e"
+              ? "#FF365F"
               : z.suspicious > 0 || z.avg_risk >= 25
                 ? "#f59e0b"
-                : "#10b981";
+                : "#318BFF";
           return (
             <Link
               key={z.zone}

@@ -164,7 +164,7 @@ export function ComparisonPanel({
                     <YAxis tick={{ fill: "#8093ad", fontSize: 10, fontFamily: "var(--font-mono)" }} axisLine={false} tickLine={false} />
                     <Tooltip {...TOOLTIP_STYLE} />
                     <Legend wrapperStyle={{ fontSize: 10 }} />
-                    <Bar dataKey="A" name={labelA} fill="#38bdf8" radius={[2, 2, 0, 0]} />
+                    <Bar dataKey="A" name={labelA} fill="#39E6FF" radius={[2, 2, 0, 0]} />
                     <Bar dataKey="B" name={labelB} fill="#475569" radius={[2, 2, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>

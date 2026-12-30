@@ -86,7 +86,7 @@ const ZONE_LAYOUTS: Record<string, ZoneLayoutSpec> = {
     center: [1, 0, -3],
     width: 28,
     depth: 28,
-    accentHex: 0x38bdf8,
+    accentHex: 0x7545ff,
     columns: 6,
     spacingX: 4.1,
     spacingZ: 4.3,
@@ -98,7 +98,7 @@ const ZONE_LAYOUTS: Record<string, ZoneLayoutSpec> = {
     center: [29, 0, -8],
     width: 26,
     depth: 24,
-    accentHex: 0x10b981,
+    accentHex: 0x318bff,
     columns: 5,
     spacingX: 4.3,
     spacingZ: 4.4,
@@ -123,10 +123,10 @@ const STATE_PALETTE: Record<
 > = {
   healthy: { chassis: 0x162235, accent: 0x14b8a6, emissiveIntensity: 0.75, pulseSpeed: 1.4 },
   suspicious: { chassis: 0x261e14, accent: 0xf59e0b, emissiveIntensity: 1.25, pulseSpeed: 3.4 },
-  compromised: { chassis: 0x2c1118, accent: 0xef4444, emissiveIntensity: 1.75, pulseSpeed: 6.2 },
+  compromised: { chassis: 0x2c1118, accent: 0xff365f, emissiveIntensity: 1.75, pulseSpeed: 6.2 },
   isolated: { chassis: 0x1f1428, accent: 0xf43f5e, emissiveIntensity: 1.2, pulseSpeed: 2.2 },
   quarantined: { chassis: 0x1d132e, accent: 0xa855f7, emissiveIntensity: 1.35, pulseSpeed: 2.6 },
-  recovering: { chassis: 0x112433, accent: 0x38bdf8, emissiveIntensity: 1.2, pulseSpeed: 3.0 },
+  recovering: { chassis: 0x112433, accent: 0x7545ff, emissiveIntensity: 1.2, pulseSpeed: 3.0 },
 };
 
 const DEFAULT_CAMERA_POS = new THREE.Vector3(0, 38, 62);
@@ -471,7 +471,7 @@ export const DigitalTwin3D = forwardRef<DigitalTwin3DHandle, DigitalTwin3DProps>
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
@@ -513,7 +513,7 @@ export const DigitalTwin3D = forwardRef<DigitalTwin3DHandle, DigitalTwin3DProps>
     rimLight.position.set(-40, 26, -42);
     scene.add(rimLight);
 
-    const threatAmbient = new THREE.PointLight(0xef4444, 0, 80, 1.8);
+    const threatAmbient = new THREE.PointLight(0xff365f, 0, 80, 1.8);
     threatAmbient.position.set(0, 18, 0);
     scene.add(threatAmbient);
 
@@ -668,7 +668,7 @@ export const DigitalTwin3D = forwardRef<DigitalTwin3DHandle, DigitalTwin3DProps>
       group.add(cageMesh);
 
       const beamMat = new THREE.MeshBasicMaterial({
-        color: 0xef4444,
+        color: 0xff365f,
         transparent: true,
         opacity: 0.16,
         side: THREE.DoubleSide,
@@ -760,7 +760,7 @@ export const DigitalTwin3D = forwardRef<DigitalTwin3DHandle, DigitalTwin3DProps>
         });
       } else {
         material = new THREE.LineBasicMaterial({
-          color: isAttackEdge ? 0xef4444 : 0x0ea5e9,
+          color: isAttackEdge ? 0xff365f : 0x0ea5e9,
           transparent: true,
           opacity: isAttackEdge ? 0.55 : 0.22,
         });
@@ -998,7 +998,7 @@ export const DigitalTwin3D = forwardRef<DigitalTwin3DHandle, DigitalTwin3DProps>
             dummy.scale.set(s, s, s * 2.2);
             dummy.updateMatrix();
             refs.packetMesh.setMatrixAt(i, dummy.matrix);
-            pColor.setHex(link.isAttackEdge ? 0xef4444 : 0x38bdf8);
+            pColor.setHex(link.isAttackEdge ? 0xff365f : 0x7545ff);
             refs.packetMesh.setColorAt(i, pColor);
           }
           refs.packetMesh.instanceMatrix.needsUpdate = true;
@@ -1078,7 +1078,7 @@ export const DigitalTwin3D = forwardRef<DigitalTwin3DHandle, DigitalTwin3DProps>
         srcStatus === "suspicious" ||
         updated.policy_status === "prohibited";
       link.material.color.setHex(
-        link.isBlocked ? 0xf43f5e : link.isAttackEdge ? 0xef4444 : 0x0ea5e9,
+        link.isBlocked ? 0xf43f5e : link.isAttackEdge ? 0xff365f : 0x0ea5e9,
       );
       link.material.opacity = link.isBlocked ? 0.35 : link.isAttackEdge ? 0.65 : 0.22;
     }
@@ -1110,7 +1110,7 @@ export const DigitalTwin3D = forwardRef<DigitalTwin3DHandle, DigitalTwin3DProps>
       if (ap.nodes.length >= 2) {
         pathSequences.push({
           codes: ap.nodes,
-          color: ap.severity === "CRITICAL" ? 0xef4444 : 0xf59e0b,
+          color: ap.severity === "CRITICAL" ? 0xff365f : 0xf59e0b,
         });
       }
     }

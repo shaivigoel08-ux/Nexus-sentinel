@@ -41,7 +41,7 @@ import {
 } from "@/components/ui";
 import type { AnalyticsOverview, AuditSummary } from "@/types/sentinel";
 
-const COLORS = ["#38bdf8", "#f59e0b", "#fb7185", "#f43f5e", "#94a3b8", "#10b981"];
+const COLORS = ["#39E6FF", "#f59e0b", "#FF6E8E", "#FF365F", "#94a3b8", "#318BFF"];
 const tooltipStyle = {
   contentStyle: {
     backgroundColor: "#0b1018",
@@ -280,8 +280,8 @@ export default function AnalyticsPage() {
                     <YAxis allowDecimals={false} tick={{ fill: "#8093ad", fontSize: 10, fontFamily: "var(--font-mono)" }} axisLine={false} tickLine={false} />
                     <Tooltip {...tooltipStyle} />
                     <Legend wrapperStyle={{ fontSize: 10 }} />
-                    <Line type="monotone" dataKey="events" stroke="#38bdf8" strokeWidth={2} dot={false} name="Telemetry" />
-                    <Line type="monotone" dataKey="detections" stroke="#f43f5e" strokeWidth={2} dot={false} name="Detections" />
+                    <Line type="monotone" dataKey="events" stroke="#39E6FF" strokeWidth={2} dot={false} name="Telemetry" />
+                    <Line type="monotone" dataKey="detections" stroke="#FF365F" strokeWidth={2} dot={false} name="Detections" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -296,7 +296,7 @@ export default function AnalyticsPage() {
                     <YAxis domain={[0, 100]} tick={{ fill: "#8093ad", fontSize: 10, fontFamily: "var(--font-mono)" }} axisLine={false} tickLine={false} />
                     <Tooltip {...tooltipStyle} />
                     <Legend wrapperStyle={{ fontSize: 10 }} />
-                    <Line type="monotone" dataKey="health_score" stroke="#10b981" strokeWidth={2} dot={false} name="Health" />
+                    <Line type="monotone" dataKey="health_score" stroke="#318BFF" strokeWidth={2} dot={false} name="Health" />
                     <Line type="monotone" dataKey="exposure_score" stroke="#f59e0b" strokeWidth={1.8} dot={false} name="Exposure" />
                   </LineChart>
                 </ResponsiveContainer>
@@ -332,8 +332,8 @@ export default function AnalyticsPage() {
                     <YAxis allowDecimals={false} tick={{ fill: "#8093ad", fontSize: 10, fontFamily: "var(--font-mono)" }} axisLine={false} tickLine={false} />
                     <Tooltip {...tooltipStyle} />
                     <Legend wrapperStyle={{ fontSize: 10 }} />
-                    <Bar dataKey="open" stackId="a" fill="#f43f5e" name="Open" />
-                    <Bar dataKey="resolved" stackId="a" fill="#10b981" name="Resolved" radius={[2, 2, 0, 0]} />
+                    <Bar dataKey="open" stackId="a" fill="#FF365F" name="Open" />
+                    <Bar dataKey="resolved" stackId="a" fill="#318BFF" name="Resolved" radius={[2, 2, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

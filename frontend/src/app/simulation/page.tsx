@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { PageCinematicStrip } from "@/cinematic/PageCinematicStrip";
 import Link from "next/link";
 import {
   Activity,
@@ -1003,6 +1004,20 @@ export default function SimulationPage() {
           </div>
         )}
       </Drawer>
+      <div className="mt-4">
+        <PageCinematicStrip
+          title="Simulation Powers & FX"
+          actions={[
+            { kind: "split", label: "Reality Split" },
+            { kind: "rewind", label: "Reality Rewind" },
+            { kind: "shift", label: "Multiverse Shift" },
+            { kind: "constellation", label: "Constellation Map" },
+            { kind: "portal", label: "Portal Jump" },
+            { kind: "experience", id: "timeline", label: "Timeline Divergence" },
+            { kind: "zero-hour", label: "Zero Hour" },
+          ]}
+        />
+      </div>
     </div>
   );
 }

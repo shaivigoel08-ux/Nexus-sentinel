@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { PageCinematicStrip } from "@/cinematic/PageCinematicStrip";
 import Link from "next/link";
 import { BrainCircuit, FileDown, MessageSquarePlus, RefreshCw, Search, ShieldAlert, UserCheck } from "lucide-react";
 import { analystTokenHeader, apiGet, apiPatch, apiPost, ApiError } from "@/services/api";
@@ -712,6 +713,16 @@ export default function IncidentsPage() {
         onConfirm={() => confirmTransition && applyP5Transition(confirmTransition)}
         onCancel={() => setConfirmTransition(null)}
       />
+      <div className="mt-4">
+        <PageCinematicStrip
+          title="Incident Command FX"
+          actions={[
+            { kind: "experience", id: "timeline", label: "Timeline Divergence" },
+            { kind: "zero-hour", label: "Zero Hour" },
+            { kind: "shield", label: "Defense Shield" },
+          ]}
+        />
+      </div>
     </div>
   );
 }

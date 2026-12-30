@@ -2,6 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, apiGet } from "@/services/api";
+import { getDemoResponse } from "@/cinematic/demoData";
+
+function emitDemoMode(active: boolean) {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("nsx:demo-mode", { detail: { active } }));
+  }
+}
 
 interface AsyncState<T> {
   data: T | null;
@@ -50,10 +57,19 @@ export function useApi<T>(
     )
       .then((result) => {
         if (!isCurrent) return;
+        emitDemoMode(false);
         setState({ key: requestKey, data: result, error: null, errorStatus: null });
       })
       .catch((err: unknown) => {
         if (!isCurrent || (err instanceof DOMException && err.name === "AbortError")) return;
+        if (err instanceof ApiError && (err.status === 0 || err.status === 408)) {
+          const demo = getDemoResponse<T>(path);
+          if (demo !== null) {
+            emitDemoMode(true);
+            setState({ key: requestKey, data: demo, error: null, errorStatus: null });
+            return;
+          }
+        }
         setState({
           key: requestKey,
           data: null,

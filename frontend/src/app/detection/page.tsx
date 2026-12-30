@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { PageCinematicStrip } from "@/cinematic/PageCinematicStrip";
 import Link from "next/link";
 import {
   Activity,
@@ -872,6 +873,16 @@ export default function DetectionPage() {
           </div>
         </form>
       </Modal>
+      <div className="mt-4">
+        <PageCinematicStrip
+          title="Detection Powers & FX"
+          actions={[
+            { kind: "xray", label: "X-Ray Vision" },
+            { kind: "experience", id: "scanner", label: "Holographic Threat Scanner" },
+            { kind: "shield", label: "Defense Shield" },
+          ]}
+        />
+      </div>
     </div>
   );
 }

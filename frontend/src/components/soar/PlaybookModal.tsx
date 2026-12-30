@@ -262,7 +262,7 @@ function PlaybookModalForm({
             Require Human Approval
           </label>
           <label className="flex items-center gap-1.5 text-xs text-ice">
-            <input type="checkbox" checked={autoRollback} onChange={(e) => setAutoRollback(e.target.checked)} className="accent-emerald-400" />
+            <input type="checkbox" checked={autoRollback} onChange={(e) => setAutoRollback(e.target.checked)} className="accent-[#7545FF]" />
             Auto-Rollback on Failure
           </label>
         </div>

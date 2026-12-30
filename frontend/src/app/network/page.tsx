@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PageCinematicStrip } from "@/cinematic/PageCinematicStrip";
+import { NetworkPortalTravel } from "@/cinematic/NetworkPortalTravel";
 import dynamic from "next/dynamic";
 import {
   Box,
@@ -613,12 +615,12 @@ export default function NetworkPage() {
             {filtered.nodes.length === 0 ? (
               <EmptyState message="No nodes match the active topology filters." />
             ) : viewMode === "3d" ? (
-              <div className={vizExpanded ? "fixed inset-4 z-[70] border border-[#00ff88]/50 bg-[#05080a] p-2 shadow-[0_0_48px_rgba(0,255,136,0.2)]" : ""}>
+              <div className={vizExpanded ? "fixed inset-4 z-[70] border border-[#39E6FF]/50 bg-[#05080a] p-2 shadow-[0_0_48px_rgba(57, 230, 255,0.2)]" : ""}>
                 {vizExpanded && (
                   <button
                     type="button"
                     onClick={() => setVizExpanded(false)}
-                    className="mb-2 border border-[#00e5ff]/60 bg-[#071216] px-2.5 py-1 font-mono text-[10px] uppercase text-[#00e5ff] hover:bg-[#00e5ff]/15"
+                    className="mb-2 border border-[#39E6FF]/60 bg-[#071216] px-2.5 py-1 font-mono text-[10px] uppercase text-[#39E6FF] hover:bg-[#39E6FF]/15"
                   >
                     Exit Expanded 3D View
                   </button>
@@ -1112,6 +1114,29 @@ export default function NetworkPage() {
           </div>
         </form>
       </Modal>
+      <div className="mt-4 space-y-3">
+        <NetworkPortalTravel
+          nodes={data?.nodes ?? []}
+          onTravelToNode={(id) => {
+            setViewMode("3d");
+            setSelectedId(id);
+            twin3DRef.current?.focusNode?.(id);
+          }}
+        />
+        <PageCinematicStrip
+          title="Digital Twin Powers & FX"
+          actions={[
+            { kind: "gravity-well", label: "Gravity Well" },
+            { kind: "gravity", label: "Gravity Control" },
+            { kind: "freeze", label: "Time Freeze" },
+            { kind: "xray", label: "X-Ray Vision" },
+            { kind: "constellation", label: "Constellation Map" },
+            { kind: "portal", label: "Portal Jump" },
+            { kind: "experience", id: "multiverse", label: "Multiverse Threat Globe" },
+            { kind: "shield", label: "Defense Shield" },
+          ]}
+        />
+      </div>
     </div>
   );
 }

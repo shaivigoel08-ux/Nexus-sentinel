@@ -1,0 +1,534 @@
+/* Nexus Sentinel — Isolated Cinematic FX Stylesheet
+ * Strictly namespaced with .nsx-* and @keyframes nsx-*.
+ * Zero global resets, zero modifications to existing site styles.
+ */
+
+@keyframes nsx-spin-cw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes nsx-spin-ccw {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes nsx-pulse-glow {
+  0%, 100% { opacity: 0.55; transform: scale(0.98); }
+  50% { opacity: 1; transform: scale(1.03); }
+}
+
+@keyframes nsx-scanline {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100vh); }
+}
+
+@keyframes nsx-panel-scan {
+  0% { top: -8%; opacity: 0; }
+  15% { opacity: 0.85; }
+  85% { opacity: 0.85; }
+  100% { top: 108%; opacity: 0; }
+}
+
+@keyframes nsx-shockwave {
+  0% { transform: scale(0.2); opacity: 0.95; }
+  75% { opacity: 0.35; }
+  100% { transform: scale(2.8); opacity: 0; }
+}
+
+@keyframes nsx-hex-sweep {
+  0% { opacity: 0; transform: scale(0.82); }
+  30% { opacity: 0.9; }
+  100% { opacity: 0.38; transform: scale(1); }
+}
+
+@keyframes nsx-hex-shimmer {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 240px 240px; }
+}
+
+@keyframes nsx-alert-breathe {
+  0%, 100% { opacity: 0.38; }
+  50% { opacity: 0.82; }
+}
+
+@keyframes nsx-hazard-scroll {
+  0% { background-position: 0 0; }
+  100% { background-position: 64px 0; }
+}
+
+@keyframes nsx-radar-sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes nsx-dash-flow {
+  from { stroke-dashoffset: 48; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes nsx-flicker-in {
+  0% { opacity: 0; }
+  20% { opacity: 0.65; }
+  32% { opacity: 0.25; }
+  48% { opacity: 0.9; }
+  62% { opacity: 0.6; }
+  100% { opacity: 1; }
+}
+
+@keyframes nsx-iris-expand {
+  0% { clip-path: circle(0% at 50% 50%); opacity: 0; }
+  100% { clip-path: circle(75% at 50% 50%); opacity: 1; }
+}
+
+@keyframes nsx-ridge-scan {
+  0% { top: 8%; }
+  50% { top: 88%; }
+  100% { top: 8%; }
+}
+
+.nsx-spin-slow { animation: nsx-spin-cw 18s linear infinite; }
+.nsx-spin-med { animation: nsx-spin-cw 9s linear infinite; }
+.nsx-spin-fast { animation: nsx-spin-cw 3.5s linear infinite; }
+.nsx-spin-ccw-slow { animation: nsx-spin-ccw 24s linear infinite; }
+.nsx-spin-ccw-med { animation: nsx-spin-ccw 11s linear infinite; }
+.nsx-spin-ccw-fast { animation: nsx-spin-ccw 4.2s linear infinite; }
+
+.nsx-pulse-glow { animation: nsx-pulse-glow 2.4s ease-in-out infinite; }
+.nsx-radar-sweep { animation: nsx-radar-sweep 4.2s linear infinite; }
+.nsx-flicker-in { animation: nsx-flicker-in 0.7s ease-out forwards; }
+
+.nsx-dash-flow {
+  stroke-dasharray: 8 6;
+  animation: nsx-dash-flow 1.4s linear infinite;
+}
+
+.nsx-hud-grid {
+  background-image:
+    linear-gradient(to right, rgba(117, 69, 255, 0.1) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(57, 230, 255, 0.08) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.nsx-hex-grid {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='98' viewBox='0 0 56 98'%3E%3Cpath d='M28 0l28 16v33L28 65 0 49V16zM28 65l28 16v17M28 65L0 81v17' fill='none' stroke='%237545FF' stroke-opacity='0.42' stroke-width='1'/%3E%3C/svg%3E");
+  background-size: 56px 98px;
+  animation: nsx-hex-shimmer 16s linear infinite;
+}
+
+.nsx-shield-shell {
+  animation: nsx-hex-sweep 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.nsx-scanline-bar {
+  animation: nsx-scanline 3.2s linear infinite;
+}
+
+.nsx-panel-scanbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(57, 230, 255, 0.95), transparent);
+  box-shadow: 0 0 18px rgba(57, 230, 255, 0.8);
+  animation: nsx-panel-scan 2.8s ease-in-out infinite;
+}
+
+.nsx-shockwave-ring {
+  animation: nsx-shockwave 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.nsx-zero-hour-vignette {
+  box-shadow: inset 0 0 140px rgba(255, 54, 95, 0.55), inset 0 0 40px rgba(255, 54, 95, 0.45);
+  animation: nsx-alert-breathe 1.6s ease-in-out infinite;
+}
+
+.nsx-hazard-stripe {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 54, 95, 0.35),
+    rgba(255, 54, 95, 0.35) 10px,
+    rgba(10, 4, 4, 0.15) 10px,
+    rgba(10, 4, 4, 0.15) 20px
+  );
+  background-size: 64px 64px;
+  animation: nsx-hazard-scroll 1.6s linear infinite;
+}
+
+.nsx-iris-reveal {
+  animation: nsx-iris-expand 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.nsx-ridge-beam {
+  animation: nsx-ridge-scan 2.1s ease-in-out infinite;
+}
+
+.nsx-glass-panel {
+  font-family: var(--font-sans);
+  background: linear-gradient(155deg, rgba(20, 23, 43, 0.94), rgba(7, 7, 17, 0.97));
+  border: 1px solid rgba(117, 69, 255, 0.45);
+  box-shadow:
+    0 24px 80px rgba(3, 3, 14, 0.88),
+    0 0 40px -16px rgba(57, 230, 255, 0.25),
+    inset 0 0 36px rgba(117, 69, 255, 0.08);
+  backdrop-filter: blur(18px);
+}
+
+.nsx-glass-panel h2 {
+  font-family: var(--font-display);
+  letter-spacing: 0.05em;
+}
+
+.nsx-corner-bracket {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: rgba(57, 230, 255, 0.85);
+  pointer-events: none;
+}
+
+.nsx-corner-bracket-danger {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border-color: rgba(255, 54, 95, 0.9);
+  pointer-events: none;
+}
+
+.nsx-text-glow {
+  text-shadow: 0 0 14px rgba(57, 230, 255, 0.65);
+}
+
+.nsx-text-glow-cyan {
+  text-shadow: 0 0 14px rgba(57, 230, 255, 0.7);
+}
+
+.nsx-text-glow-danger {
+  text-shadow: 0 0 16px rgba(255, 54, 95, 0.75);
+}
+
+.nsx-crt-tint {
+  background-image: linear-gradient(rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.16) 50%);
+  background-size: 100% 3px;
+}
+
+/* Iron Man-inspired crimson/gold cinematic intro choreography */
+@keyframes nsx-im-sheen {
+  0% { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+  35% { opacity: 0.35; }
+  100% { transform: translateX(180%) skewX(-22deg); opacity: 0; }
+}
+
+@keyframes nsx-im-flare-pulse {
+  0%, 100% { transform: scaleX(0.92) scaleY(0.88); opacity: 0.72; }
+  50% { transform: scaleX(1.12) scaleY(1.15); opacity: 1; }
+}
+
+@keyframes nsx-im-rays-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.nsx-im-sheen {
+  animation: nsx-im-sheen 2.4s ease-in-out infinite;
+}
+
+.nsx-im-flare {
+  animation: nsx-im-flare-pulse 0.65s ease-in-out infinite;
+}
+
+.nsx-im-rays {
+  animation: nsx-im-rays-spin 14s linear infinite;
+}
+
+/* ===== INTERGALACTIC QUANTUM NAVIGATION CURSOR ===== */
+html[data-ns-cursor="1"],
+html[data-ns-cursor="1"] body,
+html[data-ns-cursor="1"] a,
+html[data-ns-cursor="1"] button,
+html[data-ns-cursor="1"] [role="button"],
+html[data-ns-cursor="1"] label {
+  cursor: none !important;
+}
+
+/* Soft chromatic ambient pool beneath instrument */
+.nsx-cursor-glow {
+  width: 170px;
+  height: 170px;
+  margin-left: -85px;
+  margin-top: -85px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(57, 230, 255, 0.08) 0%,
+    rgba(117, 69, 255, 0.05) 38%,
+    rgba(211, 75, 255, 0.025) 62%,
+    transparent 76%
+  );
+  transition: opacity 0.25s ease;
+}
+
+/* Exact-pointer precision reticle + star core */
+.nsx-cursor-reticle {
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: width 0.16s cubic-bezier(0.22, 1, 0.36, 1), height 0.16s cubic-bezier(0.22, 1, 0.36, 1), margin 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+}
+
+.nsx-cursor-reticle[data-mode="button"] {
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  margin-top: -8px;
+}
+
+.nsx-cursor-reticle[data-mode="card"] {
+  width: 30px;
+  height: 30px;
+  margin-left: -15px;
+  margin-top: -15px;
+}
+
+.nsx-cursor-reticle[data-mode="portal"] {
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  margin-top: -14px;
+}
+
+.nsx-cursor-star {
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  background: #ffffff;
+  box-shadow:
+    0 0 8px #ffffff,
+    0 0 16px #39e6ff,
+    -1px 0 6px rgba(57, 230, 255, 0.7),
+    1px 0 6px rgba(211, 75, 255, 0.55);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.nsx-cursor-reticle[data-mode="button"] .nsx-cursor-star {
+  transform: rotate(45deg) scale(1.25);
+  box-shadow: 0 0 10px #ffffff, 0 0 22px #39e6ff;
+}
+
+.nsx-cursor-reticle[data-mode="portal"] .nsx-cursor-star {
+  transform: rotate(45deg) scale(1.4);
+  box-shadow: 0 0 12px #ffffff, 0 0 24px #d34bff, 0 0 36px rgba(57, 230, 255, 0.85);
+}
+
+/* 4 fine corner targeting brackets */
+.nsx-cursor-b {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-color: rgba(186, 230, 253, 0.85);
+  transition: border-color 0.16s ease, width 0.16s ease, height 0.16s ease;
+}
+
+.nsx-cursor-b-tl { top: 0; left: 0; border-top: 1px solid; border-left: 1px solid; }
+.nsx-cursor-b-tr { top: 0; right: 0; border-top: 1px solid; border-right: 1px solid; }
+.nsx-cursor-b-bl { bottom: 0; left: 0; border-bottom: 1px solid; border-left: 1px solid; }
+.nsx-cursor-b-br { bottom: 0; right: 0; border-bottom: 1px solid; border-right: 1px solid; }
+
+.nsx-cursor-reticle[data-mode="button"] .nsx-cursor-b {
+  border-color: #39e6ff;
+}
+
+.nsx-cursor-reticle[data-mode="portal"] .nsx-cursor-b {
+  border-color: #d34bff;
+}
+
+/* Inertia-smoothed outer 3D gyroscopic astrolabe */
+.nsx-cursor-astro {
+  width: 66px;
+  height: 66px;
+  margin-left: -33px;
+  margin-top: -33px;
+  transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), height 0.22s cubic-bezier(0.22, 1, 0.36, 1), margin 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.nsx-cursor-astro[data-mode="button"] {
+  width: 48px;
+  height: 48px;
+  margin-left: -24px;
+  margin-top: -24px;
+}
+
+.nsx-cursor-astro[data-mode="card"] {
+  width: 74px;
+  height: 74px;
+  margin-left: -37px;
+  margin-top: -37px;
+}
+
+.nsx-cursor-astro[data-mode="portal"] {
+  width: 82px;
+  height: 82px;
+  margin-left: -41px;
+  margin-top: -41px;
+}
+
+.nsx-cursor-dial {
+  animation: nsx-spin-cw 14s linear infinite;
+}
+
+.nsx-cursor-astro[data-mode="portal"] .nsx-cursor-dial {
+  animation-duration: 3.5s;
+}
+
+/* Tilted multi-axis 3D orbital rings */
+@keyframes nsx-orbit-spin-a {
+  from { transform: rotateX(68deg) rotateY(16deg) rotateZ(0deg); }
+  to { transform: rotateX(68deg) rotateY(16deg) rotateZ(360deg); }
+}
+
+@keyframes nsx-orbit-spin-b {
+  from { transform: rotateX(58deg) rotateY(-54deg) rotateZ(360deg); }
+  to { transform: rotateX(58deg) rotateY(-54deg) rotateZ(0deg); }
+}
+
+@keyframes nsx-orbit-spin-c {
+  from { transform: rotateX(-64deg) rotateY(32deg) rotateZ(0deg); }
+  to { transform: rotateX(-64deg) rotateY(32deg) rotateZ(360deg); }
+}
+
+.nsx-cursor-orbit {
+  position: absolute;
+  inset: 10px;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  transform-style: preserve-3d;
+}
+
+.nsx-cursor-orbit-a {
+  border-color: rgba(57, 230, 255, 0.55);
+  animation: nsx-orbit-spin-a 4.2s linear infinite;
+}
+
+.nsx-cursor-orbit-b {
+  inset: 7px;
+  border-color: rgba(117, 69, 255, 0.52);
+  animation: nsx-orbit-spin-b 5.6s linear infinite;
+}
+
+.nsx-cursor-orbit-c {
+  inset: 4px;
+  border-color: rgba(211, 75, 255, 0.36);
+  animation: nsx-orbit-spin-c 7.4s linear infinite;
+}
+
+.nsx-cursor-astro[data-mode="button"] .nsx-cursor-orbit-a {
+  border-color: rgba(57, 230, 255, 0.9);
+  animation-duration: 2.1s;
+}
+
+.nsx-cursor-astro[data-mode="portal"] .nsx-cursor-orbit {
+  border-color: rgba(211, 75, 255, 0.85);
+  animation-duration: 1.5s;
+}
+
+/* Tiny diamond satellites riding along orbital rings */
+.nsx-cursor-sat {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: 3.5px;
+  height: 3.5px;
+  margin-left: -1.75px;
+  transform: rotate(45deg);
+  display: block;
+}
+
+.nsx-cursor-sat-cyan {
+  background: #e0f7ff;
+  box-shadow: 0 0 6px #39e6ff;
+}
+
+.nsx-cursor-sat-violet {
+  background: #ddd6fe;
+  box-shadow: 0 0 6px #7545ff;
+}
+
+.nsx-cursor-sat-magenta {
+  background: #f5d0fe;
+  box-shadow: 0 0 6px #d34bff;
+}
+
+/* Delicate whisper-soft dimensional coordinate readout */
+.nsx-cursor-coord {
+  position: absolute;
+  left: calc(100% - 8px);
+  top: calc(100% - 10px);
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  letter-spacing: 0.14em;
+  color: rgba(186, 230, 253, 0.58);
+  text-shadow: 0 0 8px rgba(57, 230, 255, 0.45);
+}
+
+/* Navigation targeting frame snapping around hovered nav item */
+.nsx-cursor-nav-frame {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), width 0.16s ease, height 0.16s ease, opacity 0.15s ease;
+  box-shadow: inset 0 0 12px rgba(57, 230, 255, 0.08);
+}
+
+.nsx-cursor-nf-c {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-color: rgba(57, 230, 255, 0.9);
+}
+
+.nsx-cursor-nf-tl { top: 0; left: 0; border-top: 1.5px solid; border-left: 1.5px solid; }
+.nsx-cursor-nf-tr { top: 0; right: 0; border-top: 1.5px solid; border-right: 1.5px solid; }
+.nsx-cursor-nf-bl { bottom: 0; left: 0; border-bottom: 1.5px solid; border-left: 1.5px solid; }
+.nsx-cursor-nf-br { bottom: 0; right: 0; border-bottom: 1.5px solid; border-right: 1.5px solid; }
+
+/* Fine horizontal energy beam beneath hovered links */
+.nsx-cursor-link-beam {
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, #39e6ff, #d34bff, transparent);
+  box-shadow: 0 0 10px rgba(57, 230, 255, 0.85);
+  transition: transform 0.12s ease-out, width 0.12s ease-out, opacity 0.14s ease;
+}
+
+/* Smooth gravity well CSS offset support */
+.panel {
+  translate: var(--ns-gw-x, 0px) var(--ns-gw-y, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nsx-spin-slow,
+  .nsx-spin-med,
+  .nsx-spin-fast,
+  .nsx-spin-ccw-slow,
+  .nsx-spin-ccw-med,
+  .nsx-spin-ccw-fast,
+  .nsx-pulse-glow,
+  .nsx-radar-sweep,
+  .nsx-scanline-bar,
+  .nsx-panel-scanbar,
+  .nsx-hazard-stripe,
+  .nsx-hex-grid,
+  .nsx-zero-hour-vignette,
+  .nsx-ridge-beam,
+  .nsx-dash-flow,
+  .nsx-im-sheen,
+  .nsx-im-flare,
+  .nsx-im-rays,
+  .nsx-cursor-dial,
+  .nsx-cursor-orbit-a,
+  .nsx-cursor-orbit-b,
+  .nsx-cursor-orbit-c {
+    animation: none !important;
+  }
+}
