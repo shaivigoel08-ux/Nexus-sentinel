@@ -15,5 +15,8 @@ export interface Settings {
     llmEnabled: boolean;
     openaiApiKey: string;
     openaiModel: string;
+    elevenlabsApiKey: string;
+    elevenlabsVoiceId: string;
+    elevenlabsModelId: string;
 }
 export declare function loadSettings(): Settings;

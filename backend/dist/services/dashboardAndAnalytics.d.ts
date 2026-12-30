@@ -1,6 +1,6 @@
 import type { SqliteDb } from "../db/sqlite.js";
 export declare function computeNetworkHealth(db: SqliteDb): number;
-export declare function computeMttdMttr(db: SqliteDb, cutoffIso: string | null): {
+export declare function computeMttdMttr(db: SqliteDb, cutoffIso: string | null, endIso?: string): {
     mttd_seconds: number | null;
     mttd_samples: number;
     mttr_seconds: number | null;
@@ -164,6 +164,8 @@ export declare function buildDashboardOverview(db: SqliteDb, simStatus: {
         detections: number;
         critical_detections: number;
         suppressed: number;
+        incidents: number;
+        critical_incidents: number;
     }[];
     executive_briefing: {
         headline: string;
@@ -250,6 +252,8 @@ export declare function buildAnalyticsOverview(db: SqliteDb, filters?: {
         detections: number;
         critical_detections: number;
         suppressed: number;
+        incidents: number;
+        critical_incidents: number;
     }[];
     top_risk_nodes: {
         detections: number;
@@ -275,6 +279,8 @@ export declare function buildAnalyticsOverview(db: SqliteDb, filters?: {
         events: number;
         detections: number;
         critical_detections: number;
+        incidents: number;
+        critical_incidents: number;
     }[];
     response_performance: {
         approvals: number;

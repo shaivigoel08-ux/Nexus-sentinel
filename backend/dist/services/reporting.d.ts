@@ -67,7 +67,7 @@ export declare function buildIncidentReport(db: SqliteDb, idOrUid: string): {
             severity: string;
             rule_uid: string | null;
             rule_name: string | null;
-            risk_score: number;
+            risk_score: number | null;
             confidence: number;
             suppressed_count: number;
             alert_status: string;
@@ -84,7 +84,7 @@ export declare function buildIncidentReport(db: SqliteDb, idOrUid: string): {
         }[];
     };
     attack_classification: {
-        threat_category: string;
+        threat_category: string | null;
         severity: string;
         risk_score: number;
         source_type: string;

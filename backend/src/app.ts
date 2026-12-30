@@ -8,6 +8,7 @@ import { getDetector } from "./ml/isolationDetector.js";
 import { registerNetworkRoutes } from "./routes/network.js";
 import { registerOperationRoutes } from "./routes/operations.js";
 import { registerThreatIntelRoutes } from "./routes/threatIntel.js";
+import { registerVoiceRoutes } from "./routes/voice.js";
 import { ensureSeeded, resetAndReseed } from "./seed.js";
 import { attachDetectionEngineToEventBus } from "./services/detectionPipeline.js";
 import { attachSoarPlaybooksToEventBus } from "./services/soarPlaybooks.js";
@@ -105,6 +106,7 @@ export function buildApp(overrides?: Partial<Settings> & { seed?: number }): Bui
   registerNetworkRoutes(app, ctx);
   registerOperationRoutes(app, ctx);
   registerThreatIntelRoutes(app, ctx);
+  registerVoiceRoutes(app, ctx);
 
   // Wire WebSocket upgrade on underlying Node HTTP server
   app.server.on("upgrade", (req, socket, head) => {
