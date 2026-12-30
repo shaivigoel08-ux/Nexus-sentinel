@@ -4,6 +4,7 @@ import { loadSettings } from "./config.js";
 import { openDatabase } from "./db/sqlite.js";
 import { SharedEventBus } from "./events/bus.js";
 import { getDetector } from "./ml/isolationDetector.js";
+import { registerAuthRoutes } from "./routes/auth.js";
 import { registerNetworkRoutes } from "./routes/network.js";
 import { registerOperationRoutes } from "./routes/operations.js";
 import { registerThreatIntelRoutes } from "./routes/threatIntel.js";
@@ -86,6 +87,7 @@ export function buildApp(overrides) {
         cors_allowed_origins: settings.allowedOrigins,
         api_version: "v1",
     }));
+    registerAuthRoutes(app, ctx);
     registerNetworkRoutes(app, ctx);
     registerOperationRoutes(app, ctx);
     registerThreatIntelRoutes(app, ctx);
