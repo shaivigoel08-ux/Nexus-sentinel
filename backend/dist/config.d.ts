@@ -6,6 +6,7 @@ export interface Settings {
     host: string;
     port: number;
     databasePath: string;
+    operatorId: string;
     analystApiKey: string;
     allowedOrigins: string[];
     simulationTickSeconds: number;
