@@ -452,16 +452,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className={`chip cursor-pointer transition ${
                 analystToken
                   ? "border-[#39E6FF]/40 bg-[#39E6FF]/10 text-[#39E6FF]"
-                  : "border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B]"
+                  : authRequired
+                    ? "border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B]"
+                    : "border-emerald-500/45 bg-emerald-950/35 text-emerald-300"
               }`}
-              title="Configure in-memory X-Analyst-Token"
+              title={
+                analystToken
+                  ? "Authenticated session active"
+                  : authRequired
+                    ? "Configure in-memory X-Analyst-Token"
+                    : "Open sandbox mode — no token required"
+              }
             >
               <KeyRound className="h-2.5 w-2.5" />
               {analystToken
                 ? `AUTH: ${analystActor}`
                 : authRequired
                   ? "AUTH: NOT SET"
-                  : "AUTH: LOCAL"}
+                  : "AUTH: OPEN"}
             </button>
 
             {simulation && (
@@ -641,7 +649,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Modal
         open={authModalOpen}
         title="Analyst Session Authentication"
-        subtitle="Provide your X-Analyst-Token for protected endpoints. Held in memory only."
+        subtitle={
+          authRequired
+            ? "Provide your X-Analyst-Token for protected endpoints. Held in memory only."
+            : "Open sandbox mode is active — no X-Analyst-Token is required unless ANALYST_API_KEY is set on the backend."
+        }
         onClose={() => setAuthModalOpen(false)}
       >
         <form onSubmit={saveAuthSession} className="space-y-4">
