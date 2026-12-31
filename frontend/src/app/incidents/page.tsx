@@ -234,9 +234,13 @@ export default function IncidentsPage() {
   }
 
   async function patchLegacyIncident(id: number, payload: { status?: string; analyst_decision?: string }) {
+    if (authRequired && !analystToken) {
+      setAuthModalOpen(true);
+      return;
+    }
     setBusy(true);
     try {
-      const updated = await apiPatch<SecurityIncident>(`incidents/${id}`, payload);
+      const updated = await apiPatch<SecurityIncident>(`incidents/${id}`, payload, authHeaders);
       setSelectedLegacy(updated);
       setLegacyDecision("");
       refresh();
