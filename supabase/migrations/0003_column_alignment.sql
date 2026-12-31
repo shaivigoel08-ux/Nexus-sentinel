@@ -202,6 +202,7 @@ alter table public.threat_detections add column if not exists acknowledgement_no
 alter table public.threat_detections add column if not exists suppressed_count integer;
 alter table public.threat_detections add column if not exists originating_event_uid text;
 alter table public.threat_detections alter column node_code drop not null;
+alter table public.threat_detections alter column rule_name drop not null;
 alter table public.threat_indicators add column if not exists source_id integer;
 alter table public.threat_indicators add column if not exists raw_value text;
 alter table public.threat_indicators add column if not exists normalized_value text;
