@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { auditLog } from "../services/audit.js";
+import { checkSupabaseHealth, isSupabaseConfigured } from "../services/supabase.js";
 import { AppHttpError } from "../types.js";
 import { sanitizeText, uid, utcNowIso } from "../utils/security.js";
 const AUTH_RATE_LIMIT_MAX = 10;
@@ -22,13 +23,20 @@ export function resetAuthRateLimits() {
 export function registerAuthRoutes(app, ctx) {
     const { settings, db } = ctx;
     /**
-     * Public auth capability probe — never leaks ANALYST_API_KEY or credentials.
+     * Public auth capability probe — never leaks ANALYST_API_KEY, SUPABASE_SECRET_KEY, or credentials.
      */
     app.get("/api/v1/auth/status", async () => ({
-        auth_required: Boolean(settings.analystApiKey),
-        mode: settings.analystApiKey ? "token_required" : "local_sandbox",
+        auth_required: Boolean(settings.analystApiKey || isSupabaseConfigured(settings)),
+        mode: isSupabaseConfigured(settings)
+            ? "supabase_jwt"
+            : settings.analystApiKey
+                ? "token_required"
+                : "local_sandbox",
+        supabase_configured: isSupabaseConfigured(settings),
         rate_limit_per_minute: AUTH_RATE_LIMIT_MAX,
     }));
+    /** Real Supabase PostgreSQL connectivity probe (never fakes healthy status). */
+    app.get("/api/v1/auth/supabase/health", async () => checkSupabaseHealth(settings));
     /**
      * Server-side Operator Authorization endpoint.
      * - Rate-limited per IP (10/min)

@@ -19,5 +19,8 @@ export interface Settings {
     elevenlabsApiKey: string;
     elevenlabsVoiceId: string;
     elevenlabsModelId: string;
+    supabaseUrl: string;
+    supabasePublishableKey: string;
+    supabaseSecretKey: string;
 }
 export declare function loadSettings(): Settings;

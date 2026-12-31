@@ -48,8 +48,9 @@ const PRESETS = {
 };
 
 export default function MLExplainabilityPage() {
-  const { analystToken, setAuthModalOpen, refreshToken, pushToast } = useSentinel();
+  const { analystToken, authRequired, setAuthModalOpen, refreshToken, pushToast } = useSentinel();
   const authHeaders = useMemo(() => analystTokenHeader(analystToken), [analystToken]);
+  const canAccessProtected = Boolean(analystToken || !authRequired);
 
   const {
     data: mlStatus,
@@ -97,7 +98,7 @@ export default function MLExplainabilityPage() {
     }
   }
 
-  if (!analystToken || errorStatus === 401 || errorStatus === 403 || errorStatus === 503) {
+  if (!canAccessProtected || errorStatus === 401 || errorStatus === 403 || errorStatus === 503) {
     return (
       <div>
         <PageHeader
