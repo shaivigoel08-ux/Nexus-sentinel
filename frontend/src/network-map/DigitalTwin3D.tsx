@@ -194,10 +194,22 @@ function makeTextSprite(title: string, subtitle: string, accentHex: number): THR
   return sprite;
 }
 
+/** Maps both Supabase lowercase zone slugs and uppercase/demo aliases cleanly to 3D platforms. */
+function resolveZoneKey(rawZone: string | undefined | null): string {
+  const z = (rawZone ?? "").trim().toLowerCase();
+  if (ZONE_LAYOUTS[z]) return z;
+  if (z === "dmz" || z === "edge" || z.includes("perim") || z.includes("firewall")) return "perimeter";
+  if (z === "cloud" || z.includes("ingress") || z.includes("fabric")) return "cloud-fabric";
+  if (z === "data" || z === "database" || z.includes("vault") || z.includes("restricted") || z.includes("db")) return "data-vault";
+  if (z === "corp" || z === "corporate" || z.includes("endpoint") || z.includes("workforce") || z.includes("user")) return "workforce";
+  if (z === "core" || z === "app" || z.includes("service") || z.includes("compute") || z.includes("internal")) return "core-services";
+  return "core-services";
+}
+
 function computeDeterministicPositions(nodes: NetworkNode[]): Map<number, THREE.Vector3> {
   const grouped = new Map<string, NetworkNode[]>();
   for (const n of nodes) {
-    const key = ZONE_LAYOUTS[n.zone] ? n.zone : "core-services";
+    const key = resolveZoneKey(n.zone);
     const list = grouped.get(key) ?? [];
     list.push(n);
     grouped.set(key, list);
