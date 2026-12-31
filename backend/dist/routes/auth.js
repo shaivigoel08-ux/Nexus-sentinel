@@ -48,6 +48,23 @@ export function registerAuthRoutes(app, ctx) {
         const operatorName = sanitizeText(body.operator_name, 80, "operator_name");
         const rawCode = typeof body.access_code === "string" ? body.access_code.trim() : "";
         const configured = settings.analystApiKey;
+        const configuredOperator = settings.operatorId;
+        if (configuredOperator) {
+            const providedOp = Buffer.from(operatorName.toLowerCase());
+            const expectedOp = Buffer.from(configuredOperator.toLowerCase());
+            const opMatch = providedOp.length === expectedOp.length &&
+                crypto.timingSafeEqual(providedOp, expectedOp);
+            if (!opMatch) {
+                auditLog(db, {
+                    actor: "unknown-operator",
+                    action: "operator_auth_denied",
+                    targetType: "auth_session",
+                    outcome: "denied",
+                    details: { reason: "invalid_operator_id", mode: "token_required" },
+                });
+                throw new AppHttpError(403, "Invalid authorization credentials.");
+            }
+        }
         if (configured) {
             if (!rawCode) {
                 auditLog(db, {

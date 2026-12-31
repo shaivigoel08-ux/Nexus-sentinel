@@ -8,6 +8,7 @@ export interface Settings {
   host: string;
   port: number;
   databasePath: string;
+  operatorId: string;
   analystApiKey: string;
   allowedOrigins: string[];
   simulationTickSeconds: number;
@@ -33,6 +34,7 @@ export function loadSettings(): Settings {
     host: process.env.HOST ?? "127.0.0.1",
     port: Number(process.env.PORT ?? 8000),
     databasePath: dbPathRaw === ":memory:" ? ":memory:" : path.resolve(dbPathRaw),
+    operatorId: (process.env.OPERATOR_ID ?? "").trim(),
     analystApiKey: (process.env.ANALYST_API_KEY ?? "").trim(),
     allowedOrigins: originsRaw
       .split(",")

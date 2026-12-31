@@ -57,6 +57,32 @@ describe("Operator Authorization backend routes", () => {
     }
   });
 
+  it("enforces OPERATOR_ID when configured alongside ANALYST_API_KEY", async () => {
+    const built = buildApp({
+      databasePath: ":memory:",
+      operatorId: "unit-operator",
+      analystApiKey: "unit-secret",
+    });
+    try {
+      const wrongOp = await built.app.inject({
+        method: "POST",
+        url: "/api/v1/auth/verify",
+        payload: { operator_name: "someone-else", access_code: "unit-secret" },
+      });
+      expect(wrongOp.statusCode).toBe(403);
+
+      const ok = await built.app.inject({
+        method: "POST",
+        url: "/api/v1/auth/verify",
+        payload: { operator_name: "UNIT-OPERATOR", access_code: "unit-secret" },
+      });
+      expect(ok.statusCode).toBe(200);
+      expect(ok.json().verified).toBe(true);
+    } finally {
+      await built.shutdown();
+    }
+  });
+
   it("rate limits excessive verification attempts per IP", async () => {
     const built = buildApp({ databasePath: ":memory:", analystApiKey: "STRICT-SECRET" });
     try {
