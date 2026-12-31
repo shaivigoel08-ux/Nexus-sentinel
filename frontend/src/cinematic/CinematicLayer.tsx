@@ -10,6 +10,7 @@ import {
   type CinematicExperienceId,
   useCinematic,
 } from "./CinematicContext";
+import { CinematicIntro } from "./CinematicIntro";
 import { DefenceShieldEffect } from "./DefenceShieldEffect";
 import { ZeroHourModeOverlay } from "./ZeroHourModeOverlay";
 import { TimelineDivergenceView } from "./TimelineDivergenceView";
@@ -210,11 +211,6 @@ function UniverseBackdropAndTransition() {
   );
 }
 
-const GodEyeMasterController = dynamic(
-  () => import("./GodEyeMasterController").then((m) => m.GodEyeMasterController),
-  { ssr: false },
-);
-
 export function CinematicLayer() {
   return (
     <CinematicProvider>
@@ -227,7 +223,7 @@ export function CinematicLayer() {
         <ExperienceModal />
         <DimensionalAbilitiesDock />
         <CinematicHub />
-        <GodEyeMasterController />
+        <CinematicIntro />
       </PowersProvider>
     </CinematicProvider>
   );
