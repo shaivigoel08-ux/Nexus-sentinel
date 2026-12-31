@@ -121,6 +121,10 @@ export default function SimulationPage() {
   );
 
   async function control(action: "start" | "pause" | "resume" | "stop" | "reset" | "step" | "replay") {
+    if (authRequired && !analystToken) {
+      setAuthModalOpen(true);
+      return;
+    }
     setBusy(action);
     setFeedback(null);
     try {
@@ -135,6 +139,7 @@ export default function SimulationPage() {
       const result = await apiPost<SimulationStatus & { evaluation_report?: SimulationEvaluationReport }>(
         `simulation/${action}`,
         body,
+        authHeaders,
       );
       setFeedback({ ok: true, text: `Simulation ${action} succeeded (${result.status}, tick ${result.tick_count ?? 0}).` });
       if (action === "stop" && result.evaluation_report) {
@@ -152,9 +157,13 @@ export default function SimulationPage() {
   }
 
   async function changeSpeed(nextSpeed: number) {
+    if (authRequired && !analystToken) {
+      setAuthModalOpen(true);
+      return;
+    }
     setSpeedMultiplier(nextSpeed);
     try {
-      await apiPost<SimulationStatus>("simulation/speed", { speed_multiplier: nextSpeed });
+      await apiPost<SimulationStatus>("simulation/speed", { speed_multiplier: nextSpeed }, authHeaders);
       await refreshSimulation();
     } catch {
       // speed will apply cleanly on next start
@@ -176,9 +185,13 @@ export default function SimulationPage() {
   }
 
   async function replayHistoricalRun(runId: number, runSeed: number) {
+    if (authRequired && !analystToken) {
+      setAuthModalOpen(true);
+      return;
+    }
     setBusy(`replay-${runId}`);
     try {
-      await apiPost<SimulationStatus>("simulation/replay", { session_id: runId, seed: runSeed });
+      await apiPost<SimulationStatus>("simulation/replay", { session_id: runId, seed: runSeed }, authHeaders);
       pushToast({ tone: "success", title: "Deterministic replay started", detail: `Replaying run #${runId} (seed=${runSeed})` });
       await refreshSimulation();
       refresh();

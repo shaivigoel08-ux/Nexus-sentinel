@@ -13,6 +13,7 @@ type StateListener = (state: ConnectionState, attempt: number) => void;
 type MessageListener = (event: WsEvent) => void;
 
 const wsConfig = resolveWsConfig();
+const MAX_RECONNECT_ATTEMPTS = 8;
 
 class SentinelSocket {
   private socket: WebSocket | null = null;
@@ -111,6 +112,11 @@ class SentinelSocket {
   }
 
   private scheduleReconnect() {
+    if (this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+      this.stopped = true;
+      this.setState("disconnected");
+      return;
+    }
     this.reconnectAttempts += 1;
     const delay = Math.min(12000, 800 * 2 ** Math.min(this.reconnectAttempts - 1, 4));
     this.setState("reconnecting");
