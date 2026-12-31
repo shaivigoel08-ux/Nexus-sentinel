@@ -21,6 +21,9 @@ export interface Settings {
   elevenlabsApiKey: string;
   elevenlabsVoiceId: string;
   elevenlabsModelId: string;
+  supabaseUrl: string;
+  supabasePublishableKey: string;
+  supabaseSecretKey: string;
 }
 
 export function loadSettings(): Settings {
@@ -50,5 +53,13 @@ export function loadSettings(): Settings {
     elevenlabsApiKey: (process.env.ELEVENLABS_API_KEY ?? "").trim(),
     elevenlabsVoiceId: (process.env.ELEVENLABS_VOICE_ID ?? "UgBBYS2sOqTuMpoF3BR0").trim(),
     elevenlabsModelId: (process.env.ELEVENLABS_MODEL_ID ?? "eleven_multilingual_v2").trim(),
+    supabaseUrl: (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim(),
+    supabasePublishableKey: (
+      process.env.SUPABASE_PUBLISHABLE_KEY ??
+      process.env.SUPABASE_ANON_KEY ??
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+      ""
+    ).trim(),
+    supabaseSecretKey: (process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim(),
   };
 }
