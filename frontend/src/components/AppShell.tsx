@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useSentinel } from "@/contexts/SentinelContext";
-import { API_CONFIG_ERROR, API_DOCS_URL } from "@/services/api";
+import { API_BASE, API_CONFIG_ERROR, API_DOCS_URL } from "@/services/api";
 import { Badge, Drawer, Modal, ToastContainer, formatTime } from "@/components/ui";
 import { AirCommandWidget } from "@/air-command/AirCommandWidget";
 import { DoomMaskEmblem } from "@/components/DoomMaskEmblem";
@@ -127,6 +127,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [utcNow, setUtcNow] = useState("");
   const [draftToken, setDraftToken] = useState(analystToken);
   const [draftActor, setDraftActor] = useState(analystActor);
+  const [backendStatus, setBackendStatus] = useState<"checking" | "online" | "offline">("checking");
+  const [backendLatency, setBackendLatency] = useState<number | null>(null);
+
+  const probeBackend = React.useCallback(async () => {
+    const cleanBase = API_BASE ? API_BASE.replace(/\/+$/, "") : "/api/v1";
+    const t0 = performance.now();
+    try {
+      const res = await fetch(`${cleanBase}/status`, {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) {
+        setBackendStatus("offline");
+        setBackendLatency(null);
+        return;
+      }
+      setBackendStatus("online");
+      setBackendLatency(Math.round(performance.now() - t0));
+    } catch {
+      setBackendStatus("offline");
+      setBackendLatency(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    const t0 = window.setTimeout(() => void probeBackend(), 0);
+    const interval = window.setInterval(() => void probeBackend(), 15_000);
+    return () => {
+      window.clearTimeout(t0);
+      window.clearInterval(interval);
+    };
+  }, [probeBackend]);
 
   const ws = WS_LABEL[connectionState];
 
@@ -348,6 +381,47 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Live Backend Online / Offline Status Box */}
+            <button
+              type="button"
+              onClick={() => {
+                setBackendStatus("checking");
+                void probeBackend();
+              }}
+              title={
+                backendStatus === "online"
+                  ? `Backend online${backendLatency !== null ? ` (${backendLatency}ms)` : ""} — click to recheck`
+                  : backendStatus === "offline"
+                    ? "Backend unreachable — click to recheck"
+                    : "Checking backend connectivity..."
+              }
+              aria-label={`Backend status: ${backendStatus}`}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] transition-colors ${
+                backendStatus === "online"
+                  ? "border-emerald-500/45 bg-emerald-950/40 text-emerald-300 hover:border-emerald-400"
+                  : backendStatus === "offline"
+                    ? "border-red-500/50 bg-red-950/40 text-red-300 hover:border-red-400"
+                    : "border-amber-500/45 bg-amber-950/35 text-amber-200 hover:border-amber-400"
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  backendStatus === "online"
+                    ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"
+                    : backendStatus === "offline"
+                      ? "bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]"
+                      : "animate-pulse bg-amber-400"
+                }`}
+              />
+              <span className="hidden sm:inline">
+                {backendStatus === "online"
+                  ? "BACKEND ONLINE"
+                  : backendStatus === "offline"
+                    ? "BACKEND OFFLINE"
+                    : "CHECKING..."}
+              </span>
+            </button>
+
             {/* Global Command Search Trigger */}
             <button
               type="button"
@@ -378,16 +452,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className={`chip cursor-pointer transition ${
                 analystToken
                   ? "border-[#39E6FF]/40 bg-[#39E6FF]/10 text-[#39E6FF]"
-                  : "border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B]"
+                  : authRequired
+                    ? "border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B]"
+                    : "border-emerald-500/45 bg-emerald-950/35 text-emerald-300"
               }`}
-              title="Configure in-memory X-Analyst-Token"
+              title={
+                analystToken
+                  ? "Authenticated session active"
+                  : authRequired
+                    ? "Configure in-memory X-Analyst-Token"
+                    : "Open sandbox mode — no token required"
+              }
             >
               <KeyRound className="h-2.5 w-2.5" />
               {analystToken
                 ? `AUTH: ${analystActor}`
                 : authRequired
                   ? "AUTH: NOT SET"
-                  : "AUTH: LOCAL"}
+                  : "AUTH: OPEN"}
             </button>
 
             {simulation && (
@@ -567,7 +649,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Modal
         open={authModalOpen}
         title="Analyst Session Authentication"
-        subtitle="Provide your X-Analyst-Token for protected endpoints. Held in memory only."
+        subtitle={
+          authRequired
+            ? "Provide your X-Analyst-Token for protected endpoints. Held in memory only."
+            : "Open sandbox mode is active — no X-Analyst-Token is required unless ANALYST_API_KEY is set on the backend."
+        }
         onClose={() => setAuthModalOpen(false)}
       >
         <form onSubmit={saveAuthSession} className="space-y-4">

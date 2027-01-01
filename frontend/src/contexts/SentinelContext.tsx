@@ -148,7 +148,7 @@ export function SentinelProvider({ children }: { children: React.ReactNode }) {
   // Stored exclusively in React memory (never persisted to browser storage).
   const [analystToken, setAnalystToken] = useState<string>("");
   const [analystActor, setAnalystActor] = useState<string>("soc-analyst");
-  const [authRequired, setAuthRequired] = useState<boolean>(true);
+  const [authRequired, setAuthRequired] = useState<boolean>(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
